@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dreidel</title>
-<meta name="claude:search" content="A dreidel spinning game. Press Spin and a 3D four-sided top, marked D, A, N and I, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
+<meta name="claude:search" content="A dreidel spinning game. Press Spin and a 3D four-sided top, marked with the Hebrew letters Nun, Gimel, Hey and Shin, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
 <style>
   :root { --bg:#14213d; --gold:#fca311; --paper:#f7ecd0; --ink:#14213d; }
   * { box-sizing: border-box; }
@@ -16,7 +16,7 @@
   .top { position:relative; width:120px; height:120px; transform-style:preserve-3d; transform: rotateX(-14deg); }
   .spin { position:absolute; inset:0; transform-style:preserve-3d; }
   .face { position:absolute; width:120px; height:120px; display:flex; align-items:center; justify-content:center;
-    font-size:74px; font-weight:bold; color:var(--ink); background:linear-gradient(135deg,#fff3d1,#e8c987); border:3px solid #b8862b; backface-visibility:hidden; }
+    font-size:74px; font-weight:bold; font-family:'Times New Roman','David','Noto Sans Hebrew',serif; color:var(--ink); background:linear-gradient(135deg,#fff3d1,#e8c987); border:3px solid #b8862b; backface-visibility:hidden; }
   .tri { position:absolute; left:0; top:120px; width:120px; height:92px; transform-origin:50% 0;
     background:linear-gradient(#c9953a,#7a531a); clip-path:polygon(0 0,100% 0,50% 100%); backface-visibility:hidden; }
   .hf { position:absolute; width:20px; height:44px; left:50px; top:-44px; background:linear-gradient(90deg,#8a5a1b,#e0aa4f,#8a5a1b); }
@@ -51,10 +51,11 @@
   </div>
   <div class="result" id="result">Press spin!</div>
   <button id="btn">Spin</button>
-  <div class="rules"><b>A</b> take All &nbsp; <b>D</b> take half (Divide) &nbsp; <b>N</b> Nothing &nbsp; <b>I</b> put In 1<br>Everyone antes 1 when the pot has 0 or 1. Run out of gelt and you lose!</div>
+  <div class="rules"><b>ג</b> Gimel: take all &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Everyone antes 1 when the pot has 0 or 1. Run out of gelt and you lose!</div>
   <div class="over" id="over"><div id="overmsg"></div><button id="again">Play again</button></div>
 <script>
-const LETTERS = ['D','A','N','I'];
+const LETTERS = ['נ','ג','ה','ש'];
+const NAMES = {'נ':'Nun','ג':'Gimel','ה':'Hey','ש':'Shin'};
 const spin = document.getElementById('spin'), top_ = document.getElementById('top');
 const result = document.getElementById('result'), btn = document.getElementById('btn');
 const START = 10;
@@ -104,13 +105,13 @@ btn.onclick = () => {
     if (t < 1) return requestAnimationFrame(frame);
     top_.style.transform = 'rotateX(-14deg)';
     angle = from + delta;
-    const L = LETTERS[pick], me = turn, who = `Player ${me+1}`; let msg;
-    if (L==='A'){ gelt[me]+=pot; msg=`${who} spun A: takes all ${pot}!`; pot=0; }
-    else if (L==='D'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${who} spun D: takes half (${h})!`; }
-    else if (L==='N'){ msg=`${who} spun N: nothing happens.`; }
-    else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${who} spun I: puts 1 in.`; } else msg=`${who} spun I but has no gelt!`; }
+    const L = LETTERS[pick], me = turn, who = `Player ${me+1}`, nm = NAMES[L]; let msg;
+    if (L==='ג'){ gelt[me]+=pot; msg=`${who} spun ${nm}: takes all ${pot}!`; pot=0; }
+    else if (L==='ה'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${who} spun ${nm}: takes half (${h})!`; }
+    else if (L==='נ'){ msg=`${who} spun ${nm}: nothing happens.`; }
+    else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${who} spun ${nm}: puts 1 in.`; } else msg=`${who} spun ${nm} but has no gelt!`; }
     result.textContent = msg; turn = 1-turn;
-    if (gelt[me]<1 && L==='I' ) { finish(1-me); return; }
+    if (gelt[me]<1 && L==='ש' ) { finish(1-me); return; }
     if (!ante()) return;
     render(); btn.disabled = false;
   })(t0);
