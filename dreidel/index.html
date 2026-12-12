@@ -32,6 +32,7 @@
   .pl .nm { font-size:1rem; opacity:.9; } .pl .n { font-size:1.8rem; font-weight:bold; color:var(--gold); }
   .coins { display:flex; flex-wrap:wrap; gap:3px; justify-content:center; min-height:22px; max-width:170px; margin:4px auto 0; }
   .coin { width:16px; height:16px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe9a0,#d9a21b 60%,#8a5f0a); border:1px solid #6b4a08; }
+  .prizes { font-size:1.3rem; min-height:1.6rem; margin-top:4px; word-break:break-all; }
   .pot { text-align:center; } .pot .n { font-size:1.6rem; color:var(--gold); font-weight:bold; }
   .rules { font-size:.85rem; opacity:.8; text-align:center; max-width:420px; line-height:1.5; }
   .over { position:fixed; inset:0; background:#000c; display:none; flex-direction:column; align-items:center; justify-content:center; gap:20px; font-size:2rem; text-align:center; }
@@ -41,9 +42,9 @@
 <body>
   <h1>DREIDEL</h1>
   <div class="players">
-    <div class="pl p2" id="pl1"><div class="nm">Player 2</div><div class="n" id="g1"></div><div class="coins" id="c1"></div></div>
+    <div class="pl p2" id="pl1"><div class="nm">Player 2</div><div class="n" id="g1"></div><div class="coins" id="c1"></div><div class="prizes" id="pz1"></div></div>
     <div class="pot"><div class="nm">Pot</div><div class="n" id="pot"></div><div class="coins" id="cp"></div></div>
-    <div class="pl" id="pl0"><div class="nm">Player 1</div><div class="n" id="g0"></div><div class="coins" id="c0"></div></div>
+    <div class="pl" id="pl0"><div class="nm">Player 1</div><div class="n" id="g0"></div><div class="coins" id="c0"></div><div class="prizes" id="pz0"></div></div>
   </div>
   <div class="stage">
     <div class="shadow"></div>
@@ -51,7 +52,7 @@
   </div>
   <div class="result" id="result">Press spin!</div>
   <button id="btn">Spin</button>
-  <div class="rules"><b>ג</b> Gimel: take all &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Everyone antes 1 when the pot has 0 or 1. Run out of gelt and you lose!</div>
+  <div class="rules"><b>ג</b> Gimel: take all + a prize 🎁 &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Everyone antes 1 when the pot has 0 or 1. Run out of gelt and you lose!</div>
   <div class="over" id="over"><div id="overmsg"></div><button id="again">Play again</button></div>
 <script>
 const LETTERS = ['נ','ג','ה','ש'];
@@ -59,11 +60,12 @@ const NAMES = {'נ':'Nun','ג':'Gimel','ה':'Hey','ש':'Shin'};
 const spin = document.getElementById('spin'), top_ = document.getElementById('top');
 const result = document.getElementById('result'), btn = document.getElementById('btn');
 const START = 10;
-let gelt, pot, turn, over;
+let gelt, pot, turn, over, prizes;
+const PRIZES = ['🍫','🧸','🎁','🍩','🥔','🎈','🕎','⭐','🚗','🍬'];
 const $ = id => document.getElementById(id);
 function coins(el,n){ el.innerHTML = '<span class="coin"></span>'.repeat(Math.min(n,30)); }
 function render(){
-  [0,1].forEach(i=>{ $('g'+i).textContent=gelt[i]; coins($('c'+i),gelt[i]); $('pl'+i).classList.toggle('active',turn===i&&!over); });
+  [0,1].forEach(i=>{ $('g'+i).textContent=gelt[i]; $('pz'+i).textContent=prizes[i].join(''); coins($('c'+i),gelt[i]); $('pl'+i).classList.toggle('active',turn===i&&!over); });
   $('pot').textContent=pot; coins($('cp'),pot);
   btn.textContent = over ? 'Spin' : `Player ${turn+1}: Spin`;
 }
@@ -72,8 +74,8 @@ function ante(){
   for (let i=0;i<2;i++) if (gelt[i] < 1) { finish(1-i); return false; }
   gelt[0]--; gelt[1]--; pot += 2; return true;
 }
-function finish(w){ over=true; render(); $('overmsg').innerHTML = `🏆 Player ${w+1} wins!<br>${gelt[w]} gelt`; $('over').classList.add('show'); }
-function newGame(){ gelt=[START,START]; pot=0; turn=0; over=false; $('over').classList.remove('show');
+function finish(w){ over=true; render(); $('overmsg').innerHTML = `🏆 Player ${w+1} wins!<br>${gelt[w]} gelt<br>${prizes[w].join('')}`; $('over').classList.add('show'); }
+function newGame(){ gelt=[START,START]; prizes=[[],[]]; pot=0; turn=0; over=false; $('over').classList.remove('show');
   ante(); render(); result.textContent='Player 1, press spin!'; }
 $('again').onclick = newGame;
 LETTERS.forEach((l,i) => {
@@ -106,7 +108,7 @@ btn.onclick = () => {
     top_.style.transform = 'rotateX(-14deg)';
     angle = from + delta;
     const L = LETTERS[pick], me = turn, who = `Player ${me+1}`, nm = NAMES[L]; let msg;
-    if (L==='ג'){ gelt[me]+=pot; msg=`${who} spun ${nm}: takes all ${pot}!`; pot=0; }
+    if (L==='ג'){ const pr=PRIZES[Math.floor(Math.random()*PRIZES.length)]; prizes[me].push(pr); gelt[me]+=pot; msg=`${who} spun ${nm}: takes all ${pot} and wins a prize ${pr}!`; pot=0; }
     else if (L==='ה'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${who} spun ${nm}: takes half (${h})!`; }
     else if (L==='נ'){ msg=`${who} spun ${nm}: nothing happens.`; }
     else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${who} spun ${nm}: puts 1 in.`; } else msg=`${who} spun ${nm} but has no gelt!`; }
