@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreidel</title>
+<meta name="claude:search" content="A dreidel spinning game. Press Spin and a 3D four-sided top, marked D, A, N and I, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
+<style>
+  :root { --bg:#14213d; --gold:#fca311; --paper:#f7ecd0; --ink:#14213d; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+    background: radial-gradient(circle at 50% 30%, #243b6b, var(--bg) 70%); color:var(--paper); font-family: Georgia, serif; padding:16px; }
+  h1 { margin:0; font-size:2rem; letter-spacing:.2em; color:var(--gold); }
+  .stage { width:300px; height:340px; perspective:900px; display:flex; align-items:center; justify-content:center; }
+  .shadow { position:absolute; width:130px; height:20px; border-radius:50%; background:rgba(0,0,0,.35); filter:blur(6px); margin-top:250px; }
+  .top { position:relative; width:120px; height:120px; transform-style:preserve-3d; transform: rotateX(-14deg); }
+  .spin { position:absolute; inset:0; transform-style:preserve-3d; }
+  .face { position:absolute; width:120px; height:120px; display:flex; align-items:center; justify-content:center;
+    font-size:74px; font-weight:bold; color:var(--ink); background:linear-gradient(135deg,#fff3d1,#e8c987); border:3px solid #b8862b; backface-visibility:hidden; }
+  .tri { position:absolute; left:0; top:120px; width:120px; height:92px; transform-origin:50% 0;
+    background:linear-gradient(#c9953a,#7a531a); clip-path:polygon(0 0,100% 0,50% 100%); backface-visibility:hidden; }
+  .hf { position:absolute; width:20px; height:44px; left:50px; top:-44px; background:linear-gradient(90deg,#8a5a1b,#e0aa4f,#8a5a1b); }
+  .cap { position:absolute; width:120px; height:120px; background:#e8c987; transform: rotateX(90deg) translateZ(60px); border:3px solid #b8862b; }
+  .result { font-size:1.4rem; min-height:2em; text-align:center; }
+  button { font:inherit; font-size:1.2rem; padding:12px 34px; border:0; border-radius:999px; background:var(--gold); color:var(--ink); cursor:pointer; font-weight:bold; }
+  button:disabled { opacity:.5; cursor:default; }
+  .tally { display:flex; gap:14px; }
+  .tally div { text-align:center; padding:8px 16px; border:1px solid #fca31166; border-radius:10px; min-width:56px; }
+  .tally b { display:block; font-size:1.5rem; color:var(--gold); }
+</style>
+</head>
+<body>
+  <h1>DREIDEL</h1>
+  <div class="stage">
+    <div class="shadow"></div>
+    <div class="top" id="top"><div class="spin" id="spin"></div></div>
+  </div>
+  <div class="result" id="result">Press spin!</div>
+  <button id="btn">Spin</button>
+  <div class="tally" id="tally"></div>
+<script>
+const LETTERS = ['D','A','N','I'];
+const spin = document.getElementById('spin'), top_ = document.getElementById('top');
+const result = document.getElementById('result'), btn = document.getElementById('btn');
+const counts = {D:0,A:0,N:0,I:0};
+
+LETTERS.forEach((l,i) => {
+  const f = document.createElement('div'); f.className='face'; f.textContent=l;
+  f.style.transform = `rotateY(${i*90}deg) translateZ(60px)`; spin.appendChild(f);
+  const t = document.createElement('div'); t.className='tri';
+  t.style.transform = `rotateY(${i*90}deg) translateZ(60px) rotateX(-40.6deg)`; spin.appendChild(t);
+});
+const cap = document.createElement('div'); cap.className='cap'; cap.style.transform='rotateX(90deg) translateZ(60px)';
+cap.style.transform = 'rotateX(90deg) translateZ(60px)'; spin.appendChild(cap);
+for (let i=0;i<2;i++){ const h=document.createElement('div'); h.className='hf';
+  h.style.transform = `rotateY(${i*90}deg) translateZ(10px)`; spin.appendChild(h); }
+function renderTally(){ document.getElementById('tally').innerHTML =
+  LETTERS.map(l=>`<div>${l}<b>${counts[l]}</b></div>`).join(''); }
+renderTally();
+
+let angle = 0;
+const ease = t => 1 - Math.pow(1-t, 3);
+btn.onclick = () => {
+  btn.disabled = true; result.textContent = 'Spinning…';
+  const pick = Math.floor(Math.random()*4);
+  const start = angle % 360;
+  const target = (-pick*90 + 360) % 360;
+  let delta = ((target - start) + 360) % 360 + 360*(6 + Math.floor(Math.random()*3));
+  const from = angle, dur = 4200, t0 = performance.now();
+  (function frame(now){
+    const t = Math.min((now-t0)/dur, 1), e = ease(t);
+    angle = from + delta*e;
+    spin.style.transform = `rotateY(${angle}deg)`;
+    // lean and wobble as it slows
+    const slow = 1 - e, wob = Math.sin(t*38)*22*slow*slow;
+    top_.style.transform = `rotateX(-14deg) rotateZ(${wob}deg)`;
+    if (t < 1) return requestAnimationFrame(frame);
+    top_.style.transform = 'rotateX(-14deg)';
+    angle = from + delta;
+    const L = LETTERS[pick]; counts[L]++; renderTally();
+    result.textContent = `It landed on ${L}!`; btn.disabled = false;
+  })(t0);
+};
+spin.style.transform = 'rotateY(0deg)';
+</script>
+</body>
+</html>
