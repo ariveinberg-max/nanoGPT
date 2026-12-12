@@ -22,28 +22,59 @@
   .hf { position:absolute; width:20px; height:44px; left:50px; top:-44px; background:linear-gradient(90deg,#8a5a1b,#e0aa4f,#8a5a1b); }
   .cap { position:absolute; width:120px; height:120px; background:#e8c987; transform: rotateX(90deg) translateZ(60px); border:3px solid #b8862b; }
   .result { font-size:1.4rem; min-height:2em; text-align:center; }
-  button { font:inherit; font-size:1.2rem; padding:12px 34px; border:0; border-radius:999px; background:var(--gold); color:var(--ink); cursor:pointer; font-weight:bold; }
+  .stage { pointer-events:none; }
+  button { position:relative; z-index:5; font:inherit; font-size:1.2rem; padding:12px 34px; border:0; border-radius:999px; background:var(--gold); color:var(--ink); cursor:pointer; font-weight:bold; }
   button:disabled { opacity:.5; cursor:default; }
-  .tally { display:flex; gap:14px; }
-  .tally div { text-align:center; padding:8px 16px; border:1px solid #fca31166; border-radius:10px; min-width:56px; }
-  .tally b { display:block; font-size:1.5rem; color:var(--gold); }
+  .players { display:flex; gap:12px; width:100%; max-width:420px; }
+  .pl { flex:1; text-align:center; padding:10px 8px; border:2px solid #fca31144; border-radius:14px; transition:.2s; }
+  .pl.active { border-color:var(--gold); background:#fca31122; box-shadow:0 0 16px #fca31155; }
+  .pl.p2 { transform:rotate(180deg); }
+  .pl .nm { font-size:1rem; opacity:.9; } .pl .n { font-size:1.8rem; font-weight:bold; color:var(--gold); }
+  .coins { display:flex; flex-wrap:wrap; gap:3px; justify-content:center; min-height:22px; max-width:170px; margin:4px auto 0; }
+  .coin { width:16px; height:16px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe9a0,#d9a21b 60%,#8a5f0a); border:1px solid #6b4a08; }
+  .pot { text-align:center; } .pot .n { font-size:1.6rem; color:var(--gold); font-weight:bold; }
+  .rules { font-size:.85rem; opacity:.8; text-align:center; max-width:420px; line-height:1.5; }
+  .over { position:fixed; inset:0; background:#000c; display:none; flex-direction:column; align-items:center; justify-content:center; gap:20px; font-size:2rem; text-align:center; }
+  .over.show { display:flex; }
 </style>
 </head>
 <body>
   <h1>DREIDEL</h1>
+  <div class="players">
+    <div class="pl p2" id="pl1"><div class="nm">Player 2</div><div class="n" id="g1"></div><div class="coins" id="c1"></div></div>
+    <div class="pot"><div class="nm">Pot</div><div class="n" id="pot"></div><div class="coins" id="cp"></div></div>
+    <div class="pl" id="pl0"><div class="nm">Player 1</div><div class="n" id="g0"></div><div class="coins" id="c0"></div></div>
+  </div>
   <div class="stage">
     <div class="shadow"></div>
     <div class="top" id="top"><div class="spin" id="spin"></div></div>
   </div>
   <div class="result" id="result">Press spin!</div>
   <button id="btn">Spin</button>
-  <div class="tally" id="tally"></div>
+  <div class="rules"><b>A</b> take All &nbsp; <b>D</b> take half (Divide) &nbsp; <b>N</b> Nothing &nbsp; <b>I</b> put In 1<br>Everyone antes 1 when the pot has 0 or 1. Run out of gelt and you lose!</div>
+  <div class="over" id="over"><div id="overmsg"></div><button id="again">Play again</button></div>
 <script>
 const LETTERS = ['D','A','N','I'];
 const spin = document.getElementById('spin'), top_ = document.getElementById('top');
 const result = document.getElementById('result'), btn = document.getElementById('btn');
-const counts = {D:0,A:0,N:0,I:0};
-
+const START = 10;
+let gelt, pot, turn, over;
+const $ = id => document.getElementById(id);
+function coins(el,n){ el.innerHTML = '<span class="coin"></span>'.repeat(Math.min(n,30)); }
+function render(){
+  [0,1].forEach(i=>{ $('g'+i).textContent=gelt[i]; coins($('c'+i),gelt[i]); $('pl'+i).classList.toggle('active',turn===i&&!over); });
+  $('pot').textContent=pot; coins($('cp'),pot);
+  btn.textContent = over ? 'Spin' : `Player ${turn+1}: Spin`;
+}
+function ante(){
+  if (pot > 1) return true;
+  for (let i=0;i<2;i++) if (gelt[i] < 1) { finish(1-i); return false; }
+  gelt[0]--; gelt[1]--; pot += 2; return true;
+}
+function finish(w){ over=true; render(); $('overmsg').innerHTML = `🏆 Player ${w+1} wins!<br>${gelt[w]} gelt`; $('over').classList.add('show'); }
+function newGame(){ gelt=[START,START]; pot=0; turn=0; over=false; $('over').classList.remove('show');
+  ante(); render(); result.textContent='Player 1, press spin!'; }
+$('again').onclick = newGame;
 LETTERS.forEach((l,i) => {
   const f = document.createElement('div'); f.className='face'; f.textContent=l;
   f.style.transform = `rotateY(${i*90}deg) translateZ(60px)`; spin.appendChild(f);
@@ -54,14 +85,10 @@ const cap = document.createElement('div'); cap.className='cap'; cap.style.transf
 cap.style.transform = 'rotateX(90deg) translateZ(60px)'; spin.appendChild(cap);
 for (let i=0;i<2;i++){ const h=document.createElement('div'); h.className='hf';
   h.style.transform = `rotateY(${i*90}deg) translateZ(10px)`; spin.appendChild(h); }
-function renderTally(){ document.getElementById('tally').innerHTML =
-  LETTERS.map(l=>`<div>${l}<b>${counts[l]}</b></div>`).join(''); }
-renderTally();
-
 let angle = 0;
 const ease = t => 1 - Math.pow(1-t, 3);
 btn.onclick = () => {
-  btn.disabled = true; result.textContent = 'Spinning…';
+  if (over) return; btn.disabled = true; result.textContent = 'Spinning…';
   const pick = Math.floor(Math.random()*4);
   const start = angle % 360;
   const target = (-pick*90 + 360) % 360;
@@ -77,11 +104,19 @@ btn.onclick = () => {
     if (t < 1) return requestAnimationFrame(frame);
     top_.style.transform = 'rotateX(-14deg)';
     angle = from + delta;
-    const L = LETTERS[pick]; counts[L]++; renderTally();
-    result.textContent = `It landed on ${L}!`; btn.disabled = false;
+    const L = LETTERS[pick], me = turn, who = `Player ${me+1}`; let msg;
+    if (L==='A'){ gelt[me]+=pot; msg=`${who} spun A: takes all ${pot}!`; pot=0; }
+    else if (L==='D'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${who} spun D: takes half (${h})!`; }
+    else if (L==='N'){ msg=`${who} spun N: nothing happens.`; }
+    else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${who} spun I: puts 1 in.`; } else msg=`${who} spun I but has no gelt!`; }
+    result.textContent = msg; turn = 1-turn;
+    if (gelt[me]<1 && L==='I' ) { finish(1-me); return; }
+    if (!ante()) return;
+    render(); btn.disabled = false;
   })(t0);
 };
 spin.style.transform = 'rotateY(0deg)';
+newGame();
 </script>
 </body>
 </html>
