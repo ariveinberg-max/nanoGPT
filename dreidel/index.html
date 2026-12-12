@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dreidel</title>
-<meta name="claude:search" content="A dreidel spinning game. Press Spin and a 3D four-sided top, marked with the Hebrew letters Nun, Gimel, Hey and Shin, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
+<meta name="claude:search" content="A dreidel spinning game. Pick one to six players, then flick a 3D four-sided top, marked with the Hebrew letters Nun, Gimel, Hey and Shin, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
 <style>
   :root { --bg:#14213d; --gold:#fca311; --paper:#f7ecd0; --ink:#14213d; }
   * { box-sizing: border-box; }
@@ -32,10 +32,15 @@
   @keyframes fall { to { transform:translateY(110vh) rotate(540deg); opacity:.8; } }
   button { position:relative; z-index:5; font:inherit; font-size:1.2rem; padding:12px 34px; border:0; border-radius:999px; background:var(--gold); color:var(--ink); cursor:pointer; font-weight:bold; }
   button:disabled { opacity:.5; cursor:default; }
-  .players { display:flex; gap:12px; width:100%; max-width:420px; }
-  .pl { flex:1; text-align:center; padding:10px 8px; border:2px solid #fca31144; border-radius:14px; transition:.2s; }
+  .board { display:flex; flex-direction:column; gap:8px; width:100%; max-width:440px; align-items:center; }
+  .row { display:flex; gap:8px; width:100%; justify-content:center; }
+  .row:empty { display:none; }
+  .pl.out { opacity:.35; } .dense .pl .n { font-size:1.3rem; } .dense .pl { padding:6px 4px; } .dense .coin { width:10px; height:10px; } .dense .prizes { font-size:1rem; }
+  .picker { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-width:340px; }
+  .picker button { width:64px; padding:12px 0; font-size:1.5rem; }
+  .pl { flex:1; min-width:0; text-align:center; padding:10px 8px; border:2px solid #fca31144; border-radius:14px; transition:.2s; }
   .pl.active { border-color:var(--gold); background:#fca31122; box-shadow:0 0 16px #fca31155; }
-  .pl.p2 { transform:rotate(180deg); }
+  .pl.flipped { transform:rotate(180deg); }
   .pl .nm { font-size:1rem; opacity:.9; } .pl .n { font-size:1.8rem; font-weight:bold; color:var(--gold); }
   .coins { display:flex; flex-wrap:wrap; gap:3px; justify-content:center; min-height:22px; max-width:170px; margin:4px auto 0; }
   .coin { width:16px; height:16px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe9a0,#d9a21b 60%,#8a5f0a); border:1px solid #6b4a08; }
@@ -48,10 +53,10 @@
 </head>
 <body>
   <h1>DREIDEL</h1>
-  <div class="players">
-    <div class="pl p2" id="pl1"><div class="nm">Player 2</div><div class="n" id="g1"></div><div class="coins" id="c1"></div><div class="prizes" id="pz1"></div></div>
+  <div class="board" id="board">
+    <div class="row" id="rowTop"></div>
     <div class="pot"><div class="nm">Pot</div><div class="n" id="pot"></div><div class="coins" id="cp"></div></div>
-    <div class="pl" id="pl0"><div class="nm">Player 1</div><div class="n" id="g0"></div><div class="coins" id="c0"></div><div class="prizes" id="pz0"></div></div>
+    <div class="row" id="rowBot"></div>
   </div>
   <div class="stage" id="stage">
     <div class="shadow"></div>
@@ -60,34 +65,54 @@
   <div class="result" id="result">Press spin!</div>
   <div class="meter"><i id="mfill"></i></div>
   <div class="hint" id="hint">👆 Swipe the dreidel sideways to spin it!</div>
-  <div class="rules"><b>ג</b> Gimel: take all + bonus prize &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Spin HARD for a better prize and a longer spin; a weak spin gives a poor prize and falls fast. Player 2 spins it upside down! Points = your gelt. Milestone prizes at 12 🍫, 15 🎁, 20 🏆 and 25 👑. First to 30 wins, or win when your opponent runs out!</div>
-  <div class="over" id="over"><div id="overmsg"></div><button id="again">Play again</button></div>
+  <div class="rules"><b>ג</b> Gimel: take all + bonus prize &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Spin HARD for a better prize and a longer spin; a weak spin gives a poor prize and falls fast. Players on the far side of the phone spin it upside down! Points = your gelt. Milestone prizes at 12 🍫, 15 🎁, 20 🏆 and 25 👑. First to 30 wins, or be the last player with gelt!</div>
+  <div class="over" id="over"><div id="overmsg"></div><button id="again">Play again</button><button id="change">Change players</button></div>
+  <div class="over show" id="start"><div>How many players?</div><div class="picker" id="picker"></div><div style="font-size:1rem;opacity:.8">Pass the phone around, or put it in the middle!</div></div>
 <script>
 const LETTERS = ['נ','ג','ה','ש'];
 const NAMES = {'נ':'Nun','ג':'Gimel','ה':'Hey','ש':'Shin'};
 const spin = document.getElementById('spin'), top_ = document.getElementById('top');
 const result = document.getElementById('result');
-const START = 10;
-let gelt, pot, turn, over, prizes;
+const START = 10, ICONS = ['🔴','🔵','🟢','🟡','🟣','🟠'];
+let gelt, pot, turn, over, prizes, out, N = 2;
 const TIERS = [[.25,'Weak',['🥔','🍬','🎈']],[.5,'Good',['🍩','🧸','🎁','🕎']],[.8,'Strong',['🚗','⭐','🏆']],[1.01,'MIGHTY',['👑','💎','🦄']]];
 const tierOf = p => TIERS.find(t => p < t[0]);
 const $ = id => document.getElementById(id);
-function coins(el,n){ el.innerHTML = '<span class="coin"></span>'.repeat(Math.min(n,30)); }
+const isTop = i => N > 1 && i >= Math.ceil(N/2);
+const who = i => N === 1 ? 'You' : `Player ${i+1}`;
+function coins(el,n,max){ el.innerHTML = '<span class="coin"></span>'.repeat(Math.min(n,max)); }
+function buildBoard(){
+  $('rowTop').innerHTML = ''; $('rowBot').innerHTML = ''; $('board').classList.toggle('dense', N > 3);
+  for (let i=0;i<N;i++){ const d = document.createElement('div'); d.className = 'pl' + (isTop(i) ? ' flipped' : ''); d.id = 'pl'+i;
+    d.innerHTML = `<div class="nm">${ICONS[i]} ${N===1?'You':'Player '+(i+1)}</div><div class="n" id="g${i}"></div><div class="coins" id="c${i}"></div><div class="prizes" id="pz${i}"></div>`;
+    $(isTop(i) ? 'rowTop' : 'rowBot').appendChild(d); }
+}
 function render(){
-  [0,1].forEach(i=>{ $('g'+i).textContent=gelt[i]; $('pz'+i).textContent=prizes[i].join(''); coins($('c'+i),gelt[i]); $('pl'+i).classList.toggle('active',turn===i&&!over); });
-  $('pot').textContent=pot; coins($('cp'),pot);
-  $('stage').classList.toggle('flip', turn===1);
-  $('hint').textContent = over ? '' : `👆 Player ${turn+1}: swipe the dreidel to spin!`;
+  for (let i=0;i<N;i++){ $('g'+i).textContent=gelt[i]; $('pz'+i).textContent=prizes[i].join(''); coins($('c'+i),gelt[i],N>2?12:30);
+    $('pl'+i).classList.toggle('active',turn===i&&!over); $('pl'+i).classList.toggle('out',out[i]); }
+  $('pot').textContent=pot; coins($('cp'),pot,30);
+  $('stage').classList.toggle('flip', isTop(turn));
+  $('hint').textContent = over ? '' : (N===1 ? '👆 Swipe the dreidel sideways to spin!' : `👆 ${ICONS[turn]} Player ${turn+1}: swipe the dreidel to spin!`);
 }
 function ante(){
   if (pot > 1) return true;
-  for (let i=0;i<2;i++) if (gelt[i] < 1) { finish(1-i); return false; }
-  gelt[0]--; gelt[1]--; pot += 2; return true;
+  for (let i=0;i<N;i++) if (gelt[i] < 1) out[i] = true;
+  const act = [...Array(N).keys()].filter(i => !out[i]);
+  if (N === 1 ? act.length === 0 : act.length <= 1) { finish(act.length ? act[0] : -1); return false; }
+  act.forEach(i => { gelt[i]--; pot++; });
+  if (out[turn]) nextTurn();
+  return true;
 }
-function finish(w){ over=true; render(); $('overmsg').innerHTML = `🏆 Player ${w+1} wins!<br>${gelt[w]} gelt<br>${prizes[w].join('')}`; $('over').classList.add('show'); }
-function newGame(){ gelt=[START,START]; prizes=[[],[]]; claimed=[0,0]; pot=0; turn=0; over=false; $('over').classList.remove('show');
-  ante(); render(); result.textContent='Player 1, your turn!'; }
+function nextTurn(){ do { turn = (turn+1) % N; } while (out[turn]); }
+function finish(w){ over=true; render();
+  $('overmsg').innerHTML = w < 0 ? `💀 You ran out of gelt!` : `🏆 ${N===1?'You win!':'Player '+(w+1)+' wins!'}<br>${gelt[w]} gelt<br>${prizes[w].join('')}`;
+  $('over').classList.add('show'); }
+function newGame(){ gelt=Array(N).fill(START); prizes=Array.from({length:N},()=>[]); claimed=Array(N).fill(0); out=Array(N).fill(false);
+  pot=0; turn=0; over=false; busy=false; $('over').classList.remove('show'); $('mfill').style.width='0';
+  ante(); render(); result.textContent = N===1 ? 'Reach 30 gelt without running out!' : 'Player 1, your turn!'; }
 $('again').onclick = newGame;
+$('change').onclick = () => { $('over').classList.remove('show'); $('start').classList.add('show'); };
+for (let n=1;n<=6;n++){ const b=document.createElement('button'); b.textContent=n; b.onclick=()=>{ N=n; $('start').classList.remove('show'); buildBoard(); newGame(); }; $('picker').appendChild(b); }
 LETTERS.forEach((l,i) => {
   const f = document.createElement('div'); f.className='face'; f.textContent=l;
   f.style.transform = `rotateY(${i*90}deg) translateZ(60px)`; spin.appendChild(f);
@@ -99,7 +124,7 @@ cap.style.transform = 'rotateX(90deg) translateZ(60px)'; spin.appendChild(cap);
 for (let i=0;i<2;i++){ const h=document.createElement('div'); h.className='hf';
   h.style.transform = `rotateY(${i*90}deg) translateZ(10px)`; spin.appendChild(h); }
 const MILESTONES = [[12,'🍫'],[15,'🎁'],[20,'🏆'],[25,'👑']], TARGET = 30;
-let claimed = [0,0], angle = 0, busy = false, lastP = 0;
+let claimed = [], angle = 0, busy = false, lastP = 0;
 function confetti(list){ for (let i=0;i<28;i++){ const e=document.createElement('span'); e.className='conf';
   e.textContent=list[Math.floor(Math.random()*list.length)]; e.style.left=Math.random()*100+'vw';
   e.style.animationDelay=Math.random()*.5+'s'; document.body.appendChild(e); setTimeout(()=>e.remove(),3000); }
@@ -111,7 +136,7 @@ let drag = null;
 stage.addEventListener('pointerdown', e => { if (busy || over) return; stage.setPointerCapture(e.pointerId);
   drag = { x:e.clientX, samples:[[performance.now(), angle]] }; });
 stage.addEventListener('pointermove', e => { if (!drag) return;
-  angle += (e.clientX - drag.x) * 1.2 * (turn===1 ? -1 : 1); drag.x = e.clientX; spin.style.transform = `rotateY(${angle}deg)`;
+  angle += (e.clientX - drag.x) * 1.2 * (isTop(turn) ? -1 : 1); drag.x = e.clientX; spin.style.transform = `rotateY(${angle}deg)`;
   drag.samples.push([performance.now(), angle]); });
 function release(){ if (!drag) return; const now = performance.now(), sm = drag.samples.filter(s => now - s[0] < 120); drag = null;
   if (sm.length < 2) return; const f = sm[0], l = sm[sm.length-1], dt = (l[0]-f[0])/1000;
@@ -122,7 +147,7 @@ function release(){ if (!drag) return; const now = performance.now(), sm = drag.
 stage.addEventListener('pointerup', release); stage.addEventListener('pointercancel', release);
 function launch(omega0, p){
   busy = true; lastP = p; const tr = tierOf(p); result.textContent = `${tr[1]} spin!`; $('hint').textContent = ''; $('mfill').style.width = (p*100)+'%';
-  const k = 0.85 - 0.6*p + Math.random()*0.05; let w = omega0, last = performance.now();
+  const k = 0.85 - 0.6*p + Math.random()*0.12; let w = omega0, last = performance.now();
   (function coast(now){
     const dt = Math.min((now-last)/1000, .05); last = now;
     w *= Math.exp(-k*dt); w -= Math.sign(w)*40*dt; angle += w*dt;
@@ -144,20 +169,18 @@ function standUp(from, cb){ const t0 = performance.now();
   (function up(n){ const t = Math.min((n-t0)/450,1); top_.style.transform = `rotateX(-14deg) rotateZ(${from*(1-t)}deg)`;
     if (t < 1) return requestAnimationFrame(up); cb(); })(t0); }
 function resolve(tilt){
-  const idx = (((-Math.round(angle/90)) % 4) + 4) % 4, L = LETTERS[idx], me = turn, who = `Player ${me+1}`, nm = NAMES[L], tr = tierOf(lastP); let msg;
-  if (L==='ג'){ const list=tr[2], pr=list[Math.floor(Math.random()*list.length)]; prizes[me].push(pr); gelt[me]+=pot; msg=`${who} spun ${nm}: takes all ${pot} and a ${tr[1]} prize ${pr}!`; pot=0; confetti(['🪙','⭐',pr]); }
-  else if (L==='ה'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${who} spun ${nm}: takes half (${h})!`; }
-  else if (L==='נ'){ msg=`${who} spun ${nm}: nothing happens.`; }
-  else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${who} spun ${nm}: puts 1 in.`; } else msg=`${who} spun ${nm} but has no gelt!`; }
+  const idx = (((-Math.round(angle/90)) % 4) + 4) % 4, L = LETTERS[idx], me = turn, w = who(me), nm = NAMES[L], tr = tierOf(lastP); let msg;
+  if (L==='ג'){ const list=tr[2], pr=list[Math.floor(Math.random()*list.length)]; prizes[me].push(pr); gelt[me]+=pot; msg=`${w} spun ${nm}: takes all ${pot} and a ${tr[1]} prize ${pr}!`; pot=0; confetti(['🪙','⭐',pr]); }
+  else if (L==='ה'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${w} spun ${nm}: takes half (${h})!`; }
+  else if (L==='נ'){ msg=`${w} spun ${nm}: nothing happens.`; }
+  else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${w} spun ${nm}: puts 1 in.`; } else msg=`${w} spun ${nm} but has no gelt!`; }
   const ms = milestones(me); if (ms) { msg += ms; confetti(['🎉','🎊','✨']); }
   result.textContent = msg; render();
   if (gelt[me] >= TARGET) { finish(me); return; }
-  const loser = gelt[me]<1 && L==='ש';
-  setTimeout(() => standUp(tilt, () => { busy = false; $('mfill').style.width='0'; turn = 1-turn;
-    if (loser) { finish(1-me); return; } if (!ante()) return; render(); }), 1400);
+  setTimeout(() => standUp(tilt, () => { busy = false; $('mfill').style.width='0'; nextTurn();
+    if (!ante()) return; render(); }), 1400);
 }
 spin.style.transform = 'rotateY(0deg)';
-newGame();
 </script>
 </body>
 </html>
