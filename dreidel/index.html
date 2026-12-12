@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dreidel</title>
-<meta name="claude:search" content="A dreidel spinning game. Pick one to six players, then type in names and flick a 3D four-sided top, marked with the Hebrew letters Nun, Gimel, Hey and Shin, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
+<meta name="claude:search" content="A dreidel spinning game. Pick one to six players, type in names, dress up your character in the Chai shop, then flick a 3D four-sided top, marked with the Hebrew letters Nun, Gimel, Hey and Shin, whirls and slowly wobbles to a stop on a random letter. It keeps a tally of how often each letter lands. Also known as a spinning top or Hanukkah game.">
 <style>
   :root { --bg:#14213d; --gold:#fca311; --paper:#f7ecd0; --ink:#14213d; }
   * { box-sizing: border-box; }
@@ -39,6 +39,18 @@
   .namebox { display:flex; flex-direction:column; gap:8px; width:280px; }
   .namebox label { display:flex; align-items:center; gap:8px; font-size:1.1rem; }
   .namebox input { flex:1; min-width:0; font:inherit; font-size:1.1rem; padding:8px 12px; border-radius:10px; border:2px solid var(--gold); background:#fff; color:var(--ink); }
+  .namebox { width:330px; } .namebox .sm { padding:6px 10px; font-size:1rem; }
+  .rowav { display:inline-block; width:46px; text-align:center; }
+  .av { position:relative; display:inline-block; width:1.7em; height:1.7em; margin:.55em .7em 0; vertical-align:bottom; }
+  .av > span { position:absolute; line-height:1; } .avb { inset:0; border-radius:50%; border:2px solid #0004; }
+  .avf { inset:0; display:flex; align-items:center; justify-content:center; font-size:1.05em; }
+  .avh { left:50%; top:-.6em; transform:translateX(-50%); font-size:1em; } .avi { right:-.75em; bottom:-.15em; font-size:.85em; } .avp { left:-.8em; bottom:-.2em; font-size:.85em; }
+  .over.shop { background:#14213d; justify-content:flex-start; overflow-y:auto; padding:18px 12px; font-size:1.1rem; gap:12px; z-index:30; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; } .tabs button { padding:8px 14px; font-size:.95rem; background:#ffffff22; color:var(--paper); } .tabs button.on { background:var(--gold); color:var(--ink); }
+  .items { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:380px; }
+  .item { width:78px; padding:8px 2px; border-radius:12px; border:2px solid #fca31155; background:#ffffff11; color:var(--paper); font:inherit; font-size:.8rem; cursor:pointer; text-align:center; }
+  .item.eq { border-color:var(--gold); background:#fca31133; } .item .ic { display:block; font-size:1.8rem; min-height:2.2rem; line-height:2.2rem; } .item .sw { display:inline-block; width:26px; height:26px; border-radius:50%; border:2px solid #0006; vertical-align:middle; }
+  .sum { font-size:1.1rem; line-height:1.8; }
   .picker { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-width:340px; }
   .picker button { width:64px; padding:12px 0; font-size:1.5rem; }
   .pl { flex:1; min-width:0; text-align:center; padding:10px 8px; border:2px solid #fca31144; border-radius:14px; transition:.2s; }
@@ -68,9 +80,10 @@
   <div class="result" id="result">Press spin!</div>
   <div class="meter"><i id="mfill"></i></div>
   <div class="hint" id="hint">👆 Swipe the dreidel sideways to spin it!</div>
-  <div class="rules"><b>ג</b> Gimel: take all + bonus prize &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Spin HARD for a better prize and a longer spin; a weak spin gives a poor prize and falls fast. Players on the far side of the phone spin it upside down! Points = your gelt. Milestone prizes at 12 🍫, 15 🎁, 20 🏆 and 25 👑. First to 30 wins, or be the last player with gelt!</div>
-  <div class="over" id="over"><div id="overmsg"></div><button id="again">Play again</button><button id="change">Change players</button></div>
-  <div class="over" id="names"><div>Who's playing?</div><div class="namebox" id="namebox"></div><button id="go">Start game</button><div style="font-size:1rem;opacity:.8">Leave a name blank to use the default.</div></div>
+  <div class="rules"><b>ג</b> Gimel: take all + bonus prize &nbsp; <b>ה</b> Hey: take half &nbsp; <b>נ</b> Nun: nothing &nbsp; <b>ש</b> Shin: put in 1<br>Spin HARD for a better prize and a longer spin; a weak spin gives a poor prize and falls fast. Players on the far side of the phone spin it upside down! Points = your gelt. Milestone prizes at 12 🍫, 15 🎁, 20 🏆 and 25 👑. First to 30 wins, or be the last player with gelt! Earn Chai 🔶 from strong spins and wins, then spend it in the 🛍 shop on your character.</div>
+  <div class="over" id="over"><div id="overmsg"></div><div class="sum" id="oversum"></div><button id="again">Play again</button><button id="change">Change players</button></div>
+  <div class="over" id="names"><div>Who's playing?</div><div class="namebox" id="namebox"></div><button id="go">Start game</button><div style="font-size:1rem;opacity:.8">Leave a name blank for the default. Tap 🛍 to dress up your character with Chai!</div></div>
+  <div class="over shop" id="shop"><div id="shophead" style="text-align:center"></div><div id="shopav" style="font-size:1rem;min-height:90px;display:flex;align-items:flex-end"></div><div class="tabs" id="tabs"></div><div class="items" id="items"></div><div id="shopmsg" style="font-size:1rem;min-height:1.3em"></div><button id="shopdone">Done</button></div>
   <div class="over show" id="start"><div>How many players?</div><div class="picker" id="picker"></div><div style="font-size:1rem;opacity:.8">Pass the phone around, or put it in the middle!</div></div>
 <script>
 const LETTERS = ['נ','ג','ה','ש'];
@@ -78,7 +91,7 @@ const NAMES = {'נ':'Nun','ג':'Gimel','ה':'Hey','ש':'Shin'};
 const spin = document.getElementById('spin'), top_ = document.getElementById('top');
 const result = document.getElementById('result');
 const START = 10, ICONS = ['🔴','🔵','🟢','🟡','🟣','🟠'];
-let gelt, pot, turn, over, prizes, out, N = 2;
+let gelt, pot, turn, over, prizes, out, N = 2, chaiEarned = [];
 const TIERS = [[.25,'Weak',['🥔','🍬','🎈']],[.5,'Good',['🍩','🧸','🎁','🕎']],[.8,'Strong',['🚗','⭐','🏆']],[1.01,'MIGHTY',['👑','💎','🦄']]];
 const tierOf = p => TIERS.find(t => p < t[0]);
 const $ = id => document.getElementById(id);
@@ -88,10 +101,41 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const dflt = i => N === 1 ? 'You' : `Player ${i+1}`;
 const who = i => names[i] || dflt(i);
 function coins(el,n,max){ el.innerHTML = '<span class="coin"></span>'.repeat(Math.min(n,max)); }
+const DEF = {body:'#fcd34d', face:'🙂', hat:'', held:'', pet:''};
+const CATS = {
+  body:{label:'🎨 Body', items:[['#fcd34d',0],['#60a5fa',5],['#4ade80',5],['#f472b6',10],['#a78bfa',10],['#f87171',10],['linear-gradient(135deg,#f87171,#fcd34d,#4ade80,#60a5fa,#a78bfa)',40]]},
+  face:{label:'😀 Face', items:[['🙂',0],['😎',10],['🤩',15],['🥳',20],['🤠',25],['🤖',30],['👽',40],['🦄',60]]},
+  hat:{label:'🎩 Hat', items:[['',0],['🧢',10],['🎩',15],['🎓',20],['🪖',25],['👑',50]]},
+  held:{label:'🪄 Item', items:[['',0],['⚽',10],['🪄',20],['🎸',25],['⚔️',25],['🕎',30]]},
+  pet:{label:'🐾 Pet', items:[['',0],['🐶',20],['🐱',20],['🐧',25],['🦊',30],['🐉',80]]}
+};
+let profiles = {};
+try { profiles = JSON.parse(localStorage.getItem('dreidel-profiles') || '{}') || {}; } catch (e) { profiles = {}; }
+function saveAll(){ try { localStorage.setItem('dreidel-profiles', JSON.stringify(profiles)); } catch (e) {} }
+function prof(name){ const k = name.toLowerCase();
+  if (!profiles[k]) { profiles[k] = {chai:30, owned:{}, equip:{...DEF}}; for (const c in DEF) profiles[k].owned[c] = [DEF[c]]; }
+  return profiles[k]; }
+function avatar(pf, size){ const e = pf.equip;
+  return `<span class="av" style="font-size:${size}px"><span class="avb" style="background:${e.body}"></span><span class="avf">${e.face}</span><span class="avh">${e.hat}</span><span class="avi">${e.held}</span><span class="avp">${e.pet}</span></span>`; }
+let shopFor = '', shopCat = 'body', shopBack = null;
+function openShop(name, back){ shopFor = name; shopBack = back; shopCat = 'body'; $('shopmsg').textContent = ''; renderShop(); $('shop').classList.add('show'); }
+function renderShop(){ const pf = prof(shopFor);
+  $('shophead').innerHTML = `🛍 Chai Shop<br>${esc(shopFor)} · 🔶 ${pf.chai}`; $('shopav').innerHTML = avatar(pf, 44);
+  $('tabs').innerHTML = ''; for (const c in CATS) { const b = document.createElement('button'); b.textContent = CATS[c].label; if (c === shopCat) b.className = 'on';
+    b.onclick = () => { shopCat = c; renderShop(); }; $('tabs').appendChild(b); }
+  $('items').innerHTML = ''; CATS[shopCat].items.forEach(([id, price]) => { const b = document.createElement('button'), own = pf.owned[shopCat].includes(id), eq = pf.equip[shopCat] === id;
+    b.className = 'item' + (eq ? ' eq' : '');
+    const icon = shopCat === 'body' ? `<span class="sw" style="background:${id}"></span>` : (id || '🚫');
+    b.innerHTML = `<span class="ic">${icon}</span>${eq ? 'Equipped' : own ? 'Owned' : '🔶 ' + price}`;
+    b.onclick = () => { if (!own) { if (pf.chai < price) { $('shopmsg').textContent = 'Not enough Chai! Win more games 🔶'; return; }
+        pf.chai -= price; pf.owned[shopCat].push(id); $('shopmsg').textContent = 'Bought!'; } else $('shopmsg').textContent = '';
+      pf.equip[shopCat] = id; saveAll(); renderShop(); };
+    $('items').appendChild(b); }); }
+$('shopdone').onclick = () => { $('shop').classList.remove('show'); if (shopBack) shopBack(); };
 function buildBoard(){
   $('rowTop').innerHTML = ''; $('rowBot').innerHTML = ''; $('board').classList.toggle('dense', N > 3);
   for (let i=0;i<N;i++){ const d = document.createElement('div'); d.className = 'pl' + (isTop(i) ? ' flipped' : ''); d.id = 'pl'+i;
-    d.innerHTML = `<div class="nm">${ICONS[i]} ${esc(who(i))}</div><div class="n" id="g${i}"></div><div class="coins" id="c${i}"></div><div class="prizes" id="pz${i}"></div>`;
+    d.innerHTML = `<div class="nm">${avatar(prof(who(i)), N>3?14:20)}<br>${ICONS[i]} ${esc(who(i))}</div><div class="n" id="g${i}"></div><div class="coins" id="c${i}"></div><div class="prizes" id="pz${i}"></div>`;
     $(isTop(i) ? 'rowTop' : 'rowBot').appendChild(d); }
 }
 function render(){
@@ -111,17 +155,26 @@ function ante(){
   return true;
 }
 function nextTurn(){ do { turn = (turn+1) % N; } while (out[turn]); }
-function finish(w){ over=true; render();
+function finish(w){ if (over) return; over=true; render();
   $('overmsg').innerHTML = w < 0 ? `💀 You ran out of gelt!` : `🏆 ${N===1&&!names[0]?'You win!':esc(who(w))+' wins!'}<br>${gelt[w]} gelt<br>${prizes[w].join('')}`;
+  $('oversum').innerHTML = '';
+  for (let i=0;i<N;i++){ const total = chaiEarned[i] + gelt[i] + prizes[i].length*3 + (w===i ? 15 : 0), pf = prof(who(i)); pf.chai += total; saveAll();
+    const b = document.createElement('button'); b.className = 'sm'; b.style.cssText = 'font-size:1rem;padding:6px 14px;margin:3px';
+    b.textContent = `🛍 ${who(i)}  +${total} 🔶 (have ${pf.chai})`; b.onclick = () => openShop(who(i), null); $('oversum').appendChild(b); $('oversum').appendChild(document.createElement('br')); }
   $('over').classList.add('show'); }
-function newGame(){ gelt=Array(N).fill(START); prizes=Array.from({length:N},()=>[]); claimed=Array(N).fill(0); out=Array(N).fill(false);
+function newGame(){ gelt=Array(N).fill(START); prizes=Array.from({length:N},()=>[]); claimed=Array(N).fill(0); out=Array(N).fill(false); chaiEarned=Array(N).fill(0);
   pot=0; turn=0; over=false; busy=false; $('over').classList.remove('show'); $('mfill').style.width='0';
   ante(); render(); result.textContent = N===1 ? 'Reach 30 gelt without running out!' : `${who(0)}, your turn!`; }
 $('again').onclick = newGame;
 $('change').onclick = () => { $('over').classList.remove('show'); $('start').classList.add('show'); };
+const keyName = i => ($('nm'+i).value.trim() || dflt(i));
 function showNames(){ $('namebox').innerHTML = '';
-  for (let i=0;i<N;i++){ const l=document.createElement('label'), inp=document.createElement('input');
-    l.textContent = ICONS[i]; inp.maxLength = 12; inp.placeholder = dflt(i); inp.value = saved[i] || ''; inp.id = 'nm'+i; l.appendChild(inp); $('namebox').appendChild(l); }
+  for (let i=0;i<N;i++){ const l=document.createElement('label'), av=document.createElement('span'), inp=document.createElement('input'), sh=document.createElement('button');
+    av.className = 'rowav'; inp.maxLength = 12; inp.placeholder = dflt(i); inp.value = saved[i] || ''; inp.id = 'nm'+i;
+    sh.className = 'sm'; sh.textContent = '🛍'; sh.title = 'Customize your character';
+    inp.oninput = () => { av.innerHTML = avatar(prof(keyName(i)), 18); };
+    sh.onclick = () => openShop(keyName(i), () => { av.innerHTML = avatar(prof(keyName(i)), 18); });
+    l.append(av, inp, sh); $('namebox').appendChild(l); av.innerHTML = avatar(prof(keyName(i)), 18); }
   $('names').classList.add('show'); }
 const saved = [];
 $('go').onclick = () => { names = []; for (let i=0;i<N;i++){ const v = $('nm'+i).value.trim(); names[i] = v; saved[i] = v; }
@@ -188,6 +241,7 @@ function resolve(tilt){
   else if (L==='ה'){ const h=Math.ceil(pot/2); gelt[me]+=h; pot-=h; msg=`${w} spun ${nm}: takes half (${h})!`; }
   else if (L==='נ'){ msg=`${w} spun ${nm}: nothing happens.`; }
   else { if (gelt[me]>0){ gelt[me]--; pot++; msg=`${w} spun ${nm}: puts 1 in.`; } else msg=`${w} spun ${nm} but has no gelt!`; }
+  const cs = [0,1,2,4][TIERS.indexOf(tr)]; if (cs) { chaiEarned[me] += cs; msg += ` +${cs} 🔶`; }
   const ms = milestones(me); if (ms) { msg += ms; confetti(['🎉','🎊','✨']); }
   result.textContent = msg; render();
   if (gelt[me] >= TARGET) { finish(me); return; }
