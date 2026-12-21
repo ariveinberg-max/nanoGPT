@@ -185,6 +185,13 @@ main>section.card,main>.card{margin:14px 14px 0}
 .bracket{display:grid;gap:10px;padding:14px}
 .bk{background:var(--row);border-radius:10px;padding:10px 14px}
 @media (max-width:480px){.big{font-size:42px}.badge.xl{width:52px;height:52px;font-size:20px}.names b{font-size:18px}.pi b{font-size:17px}.pt b{font-size:22px}.sth,.str{grid-template-columns:34px 40px 1fr 62px 54px 28px;gap:6px;padding:0 10px}.tsel span.t{font-size:22px}}
+.chk{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:16px}
+.chks{display:grid;margin-top:6px}
+.trd{border-top:1px solid var(--line);padding:12px 0}
+.trd:first-of-type{border-top:0}
+.trh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.trb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.trb small{display:block;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -203,11 +210,11 @@ main>section.card,main>.card{margin:14px 14px 0}
 <script>
 const COLORS=['#1d4ed8','#c2410c','#7e22ce','#0f766e','#be123c','#4d7c0f','#a16207','#0369a1'];
 const TABS=[['roster','Roster'],['matchup','Matchup'],['players','Players'],['league','League']];
-const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90,lifetime:0};
+const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90,lifetime:0,tradesOpen:1};
 let S=null, tab='matchup', wk=0, me=null, swap=null, armReset=false, stale=false, stalled=false, fatal=null;
 let wantWk=null, wkTouched=false, autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
-const D={clock:null,cfg:null,teams:[],creators:[],weeks:[],picks:[]}, loaded={};
-const KEYS=['cfg','teams','creators','weeks','picks'];
+const D={clock:null,cfg:null,teams:[],creators:[],weeks:[],picks:[],trades:[]}, loaded={};
+const KEYS=['cfg','teams','creators','weeks','picks','trades'];
 
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -266,7 +273,7 @@ function assemble(){
     managers:[...D.teams].sort((a,b)=>a.idx-b.idx),
     creators:[...D.creators].sort((a,b)=>a.name.localeCompare(b.name)),
     weeks:[...D.weeks].sort((a,b)=>a.i-b.i).map(w=>({id:w.id,views:w.views||{},totals:w.totals||{}})),
-    rosters:{},picks:[...D.picks].sort((a,b)=>a.k-b.k)};
+    rosters:{},picks:[...D.picks].sort((a,b)=>a.k-b.k),trades:[...D.trades].sort((a,b)=>b.created-a.created)};
   S.managers.forEach(m=>S.rosters[m.id]=m.roster||[]);
   deriveViews();
 }
@@ -297,7 +304,7 @@ function subscribe(){
   const mk=(key,list,f)=>list.onSnapshot(s=>{D[key]=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)loaded[key]=true;changed();if(key==='teams')loadNames()},err);
   db.doc('league/clock').onSnapshot(s=>{D.clock=s.exists?s.data():null;changed()},err);
   db.doc('league/cfg').onSnapshot(s=>{D.cfg=s.exists?s.data():null;if(!s.metadata.fromCache)loaded.cfg=true;changed()},err);
-  mk('teams',db.collection('teams'));mk('creators',db.collection('creators'));mk('weeks',db.collection('weeks'));mk('picks',db.collection('picks'));
+  mk('teams',db.collection('teams'));mk('creators',db.collection('creators'));mk('weeks',db.collection('weeks'));mk('picks',db.collection('picks'));mk('trades',db.collection('trades'));
   setTimeout(()=>{if(!ready()){stalled=true;render()}},10000);
 }
 
@@ -354,7 +361,7 @@ function creatorStats(cid){
 }
 
 /* ---------- views ---------- */
-const SUBS=[['standings','Standings'],['scoreboard','Scoreboard'],['playoffs','Playoffs'],['draft','Draft'],['views','Weekly views'],['settings','Settings']];
+const SUBS=[['standings','Standings'],['scoreboard','Scoreboard'],['playoffs','Playoffs'],['trades','Trades'],['draft','Draft'],['views','Weekly views'],['settings','Settings']];
 let sub='standings', muSel=null, landed=false;
 const CAL='<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2.5" y="4" width="17" height="15" rx="2" fill="none" stroke="#cfd3da" stroke-width="1.8"/><path d="M2.5 9h17M7 2.5v3M15 2.5v3" stroke="#cfd3da" stroke-width="1.8"/></svg>';
 const avgOf=cid=>creatorStats(cid).avg;
@@ -532,6 +539,7 @@ function settings(){
     <p class="muted" style="margin:12px 0 0">Each creator scores views ÷ ${fmt(s.viewsPerPoint)}, plus ${s.topBonus} for the week's most-viewed creator, plus ${s.growthBonus} for beating last week by ${s.growthPct}%+. A team's score is the sum of its starters.<\/p><\/section>
   <section class="card"><h2>League rules<\/h2><div class="grid">${f('pickSeconds','Draft pick timer (seconds, 0 = off)')}${f('rosterSize','Roster size',1,locked)}${f('starters','Starters per team')}${f('playoffTeams','Playoff teams')}
     <label class="f">How views are entered<select id="s-lifetime" data-set="lifetime" ${c&&!S.weeks.some(w=>Object.keys(w.totals).length||Object.keys(D.weeks.find(d=>d.id===w.id)?.views||{}).length)?'':'disabled'}><option value="0" ${s.lifetime?'':'selected'}>Weekly views<\/option><option value="1" ${s.lifetime?'selected':''}>Lifetime totals<\/option><\/select><\/label>
+    <label class="f">Trades<select id="s-tradesOpen" data-set="tradesOpen" ${c?'':'disabled'}><option value="1" ${s.tradesOpen!==0?'selected':''}>Open<\/option><option value="0" ${s.tradesOpen===0?'selected':''}>Closed<\/option><\/select><\/label>
     <label class="f">Who enters weekly views<select id="s-openViews" data-set="openViews" ${c?'':'disabled'}><option value="0" ${s.openViews?'':'selected'}>Commissioner only<\/option><option value="1" ${s.openViews?'selected':''}>Any manager<\/option><\/select><\/label><\/div>
     <p class="muted" style="margin:12px 0 0">${c?'You are the commissioner.':'Only the commissioner changes these.'} Roster size locks once the draft starts.<\/p><\/section>
   ${c?`<section class="card"><h2>Commissioner tools<\/h2><div class="row"><button class="b" data-act="copy">Copy league export<\/button>
@@ -551,10 +559,37 @@ Team Four<\/textarea><\/label>
     <div><h2 style="font-size:18px">Sample league<\/h2><p class="muted">4 teams, 28 fictional creators, a finished draft and 4 weeks of made-up views. Good for a trial run.<\/p>
       <button class="b" data-act="setup-sample">Start sample league<\/button><\/div><\/div><p class="muted" id="sumsg"><\/p><\/section>`;
 }
+const TF={give:new Set(),get:new Set(),to:null};
+const tnames=ids=>ids.map(cname).join(', ');
+const tlabel={pending:'Pending',accepted:'Accepted',declined:'Declined',cancelled:'Cancelled',void:'No longer valid'};
+function trades(){
+  const drafted=S.picks.length>=totalPicks(),open=S.settings.tradesOpen!==0;
+  const others=S.managers.filter(m=>m.id!==me);
+  if(!TF.to||TF.to===me||!mgr(TF.to))TF.to=others[0]?.id||null;
+  const mine=canManage(me),can=mine&&drafted&&open&&TF.to;
+  const mr=S.rosters[me]||[],tr=S.rosters[TF.to]||[];
+  TF.give=new Set([...TF.give].filter(c=>mr.includes(c)));TF.get=new Set([...TF.get].filter(c=>tr.includes(c)));
+  const ok=can&&TF.give.size>0&&TF.give.size===TF.get.size;
+  const box=(ids,set,kind)=>ids.map(c=>`<label class="chk"><input type="checkbox" data-tg="${kind}" data-id="${esc(c)}" ${set.has(c)?'checked':''} ${can?'':'disabled'}> ${esc(cname(c))}</label>`).join('')||'<span class="muted">Empty roster</span>';
+  const line=t=>{const A=mgr(t.from),B=mgr(t.to);if(!A||!B)return '';
+    const mineIn=canManage(t.to),mineOut=canManage(t.from);
+    return `<div class="trd"><div class="trh">${badge(A)}<b>${esc(A.name)}</b> <span class="muted">to</span> ${badge(B)}<b>${esc(B.name)}</b><span class="tag ${t.status==='accepted'?'g':t.status==='pending'?'h':''}" style="margin-left:auto">${tlabel[t.status]||t.status}</span></div>
+      <div class="trb"><div><small>${esc(A.name)} gives</small><b>${esc(tnames(t.give))}</b></div><div><small>${esc(B.name)} gives</small><b>${esc(tnames(t.get))}</b></div></div>
+      ${t.status==='pending'&&canWrite?`<div class="row" style="margin-top:8px">${mineIn&&open?`<button class="b p s" data-act="tradeaccept" data-id="${esc(t.id)}">Accept</button><button class="b s" data-act="tradedecline" data-id="${esc(t.id)}">Decline</button>`:''}${mineOut||isCommish?`<button class="b s" data-act="tradecancel" data-id="${esc(t.id)}">Cancel</button>`:''}</div>`:''}</div>`};
+  const pend=S.trades.filter(t=>t.status==='pending'),done=S.trades.filter(t=>t.status!=='pending').slice(0,15);
+  return `${!drafted?'<div class="card muted">Trades open after the draft is finished.</div>':''}${!open?'<div class="card muted">Trades are closed by the commissioner.</div>':''}
+  <section class="card"><h2>Propose a trade</h2>
+    <p class="muted">${mine?'You trade as the team in the switcher at the top. Trades must be even: the same number of creators each way. The other manager has to accept.':'Pick your own team in the switcher at the top to propose a trade.'}</p>
+    <label class="f" style="max-width:260px">Trade with<select id="trade-to" ${can?'':'disabled'}>${others.map(m=>`<option value="${esc(m.id)}" ${m.id===TF.to?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <div class="grid" style="margin-top:12px"><div><b>You give</b><div class="chks">${box(mr,TF.give,'give')}</div></div><div><b>You get</b><div class="chks">${box(tr,TF.get,'get')}</div></div></div>
+    <div class="row" style="margin-top:12px"><button class="b p" data-act="tradesend" ${ok?'':'disabled'}>Send offer</button>${TF.give.size!==TF.get.size?'<span class="muted">Pick the same number on each side.</span>':''}</div></section>
+  <section class="card"><h2>Open offers</h2>${pend.map(line).join('')||'<p class="muted">No open offers.</p>'}</section>
+  <section class="card"><h2>Past trades</h2>${done.map(line).join('')||'<p class="muted">Nothing yet.</p>'}</section>`;
+}
 function league(){
   return `<div class="seg" role="tablist">${SUBS.map(([k,l])=>`<button role="tab" aria-selected="${k===sub}" data-sub="${k}">${l}</button>`).join('')}</div>`+SUBVIEWS[sub]();
 }
-const SUBVIEWS={standings,scoreboard,playoffs,draft,views:weeks,settings};
+const SUBVIEWS={standings,scoreboard,playoffs,trades,draft,views:weeks,settings};
 const VIEWS={roster,matchup,players,league};
 function render(){
   const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;
@@ -592,6 +627,28 @@ async function doPick(cid){
   await guard(db.doc('teams/'+m.id).update({roster:[...S.rosters[m.id].filter(c=>c!==cid),cid]}));
   if(S.settings.pickSeconds&&D.clock&&n+1<totalPicks())await guard(db.doc('league/clock').set({k:n+1,t:Date.now()}));
 }
+async function tradeSend(){
+  const to=TF.to;if(!canManage(me)||!to||TF.give.size!==TF.get.size||!TF.give.size||S.settings.tradesOpen===0||S.picks.length<totalPicks())return;
+  await guard(db.doc('trades/t'+uid()).set({from:me,to,give:[...TF.give],get:[...TF.get],status:'pending',created:Date.now(),by:myId||null}));
+  TF.give.clear();TF.get.clear();toast('Offer sent.');
+}
+async function tradeSet(id,status){await guard(db.doc('trades/'+id).update({status,done:Date.now()}))}
+async function tradeAccept(id){
+  const t=S.trades.find(x=>x.id===id);if(!t||t.status!=='pending'||!canManage(t.to))return;
+  if(S.settings.tradesOpen===0)return toast('Trades are closed.');
+  if(!await lease('trade'))return;
+  const [fs,ts]=await Promise.all([guard(db.doc('teams/'+t.from).get()),guard(db.doc('teams/'+t.to).get())]);
+  if(!fs||!ts)return;
+  const fr=fs.data().roster||[],tr=ts.data().roster||[];
+  if(!t.give.every(c=>fr.includes(c))||!t.get.every(c=>tr.includes(c))){await tradeSet(id,'void');return toast('That trade is no longer valid. A creator has moved.')}
+  const nf=fr.map(c=>{const i=t.give.indexOf(c);return i>=0?t.get[i]:c}),nt=tr.map(c=>{const i=t.get.indexOf(c);return i>=0?t.give[i]:c});
+  await guard(db.doc('teams/'+t.from).update({roster:nf}));
+  await guard(db.doc('teams/'+t.to).update({roster:nt}));
+  await tradeSet(id,'accepted');
+  const moved=new Set([...t.give,...t.get]);
+  await batch(S.trades.filter(x=>x.status==='pending'&&x.id!==id&&[...x.give,...x.get].some(c=>moved.has(c))).map(x=>()=>db.doc('trades/'+x.id).update({status:'void'})));
+  toast('Trade complete.');
+}
 async function freshOwner(cid){const s=await db.collection('teams').get();return s.docs.find(d=>(d.data().roster||[]).includes(cid))}
 async function doAdd(cid){
   if(!canManage(me)||S.rosters[me].length>=S.settings.rosterSize||S.picks.length<totalPicks())return;
@@ -626,6 +683,10 @@ document.addEventListener('click',async e=>{
     t.disabled=true;await startLeague(blankLeague(names,Math.max(2,+$('#su-roster').value||6),Math.max(1,+$('#su-start').value||4)));return}
   if(!S)return;
   if(act==='draftpick'){await doPick(id);return}
+  if(act==='tradesend'){await tradeSend();return}
+  if(act==='tradeaccept'){await tradeAccept(id);return}
+  if(act==='tradedecline'){await tradeSet(id,'declined');return}
+  if(act==='tradecancel'){await tradeSet(id,'cancelled');return}
   if(act==='startclock'&&isCommish){await guard(db.doc('league/clock').set({k:S.picks.length,t:Date.now()}));return}
   if(act==='autopick'&&isCommish){const b=bestAvailable()[0];if(b)await doPick(b.c.id);else toast('No creators left to pick.');return}
   if(act==='undo'&&isCommish){const p=S.picks[S.picks.length-1];if(p){await guard(db.doc('picks/'+pid(p.k)).delete());await setRoster(p.m,S.rosters[p.m].filter(c=>c!==p.c));if(D.clock)await guard(db.doc('league/clock').set({k:p.k,t:Date.now()}))}return}
@@ -662,7 +723,7 @@ document.addEventListener('click',async e=>{
   if(act==='reset-no'){armReset=false;render();return}
   if(act==='reset-yes'&&isCommish){armReset=false;
     const del=p=>()=>db.doc(p).delete();
-    await batch([...S.picks.map(p=>del('picks/'+pid(p.k))),...D.teams.map(x=>del('teams/'+x.id)),...D.creators.map(x=>del('creators/'+x.id)),...D.weeks.map(x=>del('weeks/'+x.id)),del('league/cfg'),del('league/clock')]);
+    await batch([...S.picks.map(p=>del('picks/'+pid(p.k))),...D.teams.map(x=>del('teams/'+x.id)),...D.creators.map(x=>del('creators/'+x.id)),...D.weeks.map(x=>del('weeks/'+x.id)),...D.trades.map(x=>del('trades/'+x.id)),del('league/cfg'),del('league/clock')]);
     tab='matchup';return}
 });
 document.addEventListener('input',e=>{
@@ -678,7 +739,9 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;if(!S)return;
   if(t.id==='wsel'){wk=+t.value;wkTouched=true;render();return}
-  if(t.id==='mesel'||t.id==='mesel2'){me=t.value;swap=null;muSel=null;render();return}
+  if(t.id==='trade-to'){TF.to=t.value;TF.get.clear();render();return}
+  if(t.dataset.tg){const s=t.dataset.tg==='give'?TF.give:TF.get;t.checked?s.add(t.dataset.id):s.delete(t.dataset.id);render();return}
+  if(t.id==='mesel'||t.id==='mesel2'){me=t.value;swap=null;muSel=null;TF.give.clear();TF.get.clear();render();return}
   if(t.dataset.view!==undefined&&canViews()){
     const v=Math.max(0,parseInt(t.value,10)||0);
     await guard(db.doc('weeks/'+S.weeks[wk].id).update(S.settings.lifetime?{totals:{[t.dataset.view]:v}}:{views:{[t.dataset.view]:v}}));return}
