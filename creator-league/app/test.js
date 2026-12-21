@@ -3,7 +3,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-'));
-  const srv = spawn('node', ['--no-warnings', 'server.js'], { env: { ...process.env, PORT: '3111', DATA_DIR: dir }, stdio: 'inherit' });
+  const srv = spawn('node', ['--no-warnings', path.join(__dirname, 'server.js')], { env: { ...process.env, PORT: '3111', DATA_DIR: dir }, stdio: 'inherit' });
   await new Promise(r => setTimeout(r, 800));
   const B = 'http://localhost:3111', errs = [];
   const b = await chromium.launch();
