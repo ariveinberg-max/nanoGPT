@@ -503,14 +503,20 @@ function draft(){
     const idx=r*M+(r%2?M-1-i:i),pk=S.picks[idx],m=S.managers[i],lab=`${r+1}.${String(r%2?M-i:i+1).padStart(2,'0')}`;
     cells+=pk?`<div class="cell f" style="background:${col(m.color)}">${esc(cname(pk.c))}<small>${lab}<\/small><\/div>`:`<div class="cell ${idx===n?'now':''}">${idx===n?'On the clock':''}<small>${lab}<\/small><\/div>`;
   }
-  return `<section class="card"><div class="clock">${done?'<b>Draft complete<\/b><span class="muted">Add free agents from the Players tab.<\/span>'
+  const mt=S.managers.find(x=>canManage(x.id)&&x.id===me),q=mt?(mt.queue||[]).filter(c=>pool.some(p=>p.c.id===c)):[];
+  const orderCard=`<section class="card"><h2>Draft order<\/h2><div class="row" style="flex-wrap:wrap;gap:8px">${S.managers.map((m,i)=>`<span class="tag" style="font-size:13px;padding:4px 8px">${i+1}. ${esc(m.name)}${m.auto?' · auto':''}<\/span>`).join('')}<\/div>
+    ${isCommish&&!n?`<p style="margin:12px 0 0"><button class="b p" data-act="shuffle">Randomize order<\/button> <span class="muted">Locks once the first pick is made.<\/span><\/p>`:''}<\/section>`;
+  const queueCard=mt&&!done?`<section class="card"><h2>${esc(mt.name)}: draft queue<\/h2>
+    <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" data-auto="${esc(mt.id)}" ${mt.auto?'checked':''}> <b>Auto-draft<\/b> <span class="muted">Picks for you from your queue, then best available, when you are on the clock.<\/span><\/label>
+    ${q.length?`<ol style="margin:0;padding-left:22px">${q.map((c,i)=>`<li style="padding:4px 0"><b>${esc(cname(c))}<\/b> <button class="b s" data-act="qup" data-id="${esc(c)}" ${i?'':'disabled'} aria-label="Move up">&uarr;<\/button> <button class="b s" data-act="qdown" data-id="${esc(c)}" ${i<q.length-1?'':'disabled'} aria-label="Move down">&darr;<\/button> <button class="b s" data-act="qrm" data-id="${esc(c)}">Remove<\/button><\/li>`).join('')}<\/ol>`:'<p class="muted" style="margin:0">Your queue is empty. Tap Queue next to a creator below.<\/p>'}<\/section>`:'';
+  return orderCard+queueCard+`<section class="card"><div class="clock">${done?'<b>Draft complete<\/b><span class="muted">Add free agents from the Players tab.<\/span>'
     :`${badge(cur)}<b>Pick ${n+1} of ${T}<\/b><span class="timer" id="clk"><\/span><span>${myTurn&&cur.owner===myId?'<b style="color:var(--hot)">You are on the clock<\/b>':esc(cur.name)+' ('+esc(oname(cur))+') is on the clock'}<\/span>`}
     ${isCommish?`<span class="row" style="margin-left:auto">${done||!S.settings.pickSeconds||(D.clock&&D.clock.k===n)?'':`<button class="b p" data-act="startclock">${n?'Resume':'Start'} timer<\/button>`}${done?'':`<button class="b p" data-act="autopick">Pick for ${esc(cur.name)}<\/button>`}<button class="b" data-act="undo" ${n?'':'disabled'}>Undo pick<\/button><button class="b" data-act="restart" ${n?'':'disabled'}>Restart draft<\/button><\/span>`:''}<\/div><\/section>
   <section class="card"><h2>Draft board<\/h2><div class="scroll"><div class="board" style="grid-template-columns:repeat(${M},1fr)">
     ${S.managers.map(m=>`<div class="colh" style="color:${col(m.color)}">${esc(m.name)}<\/div>`).join('')}${cells}<\/div><\/div>
     <p class="muted" style="margin:10px 0 0">Snake draft: the order reverses every round. Pick numbers read round.pick. Picks appear live for everyone.<\/p><\/section>
   ${done?'':`<section class="card"><h2>Best available<\/h2><div class="scroll"><table><thead><tr><th>Creator<\/th><th>Avg pts<\/th><th>Last wk<\/th><th><\/th><\/tr><\/thead>
-    <tbody>${pool.map(({c,st})=>`<tr><td class="l"><b>${esc(c.name)}<\/b><\/td><td>${pts(st.avg)}<\/td><td>${pts(st.last)}<\/td><td><button class="b p s" data-act="draftpick" data-id="${esc(c.id)}" ${myTurn?'':'disabled'}>Draft<\/button><\/td><\/tr>`).join('')||'<tr><td class="l muted">The pool is empty. Add creators on the Players tab.<\/td><td><\/td><td><\/td><td><\/td><\/tr>'}<\/tbody><\/table><\/div>
+    <tbody>${pool.map(({c,st})=>`<tr><td class="l"><b>${esc(c.name)}<\/b><\/td><td>${pts(st.avg)}<\/td><td>${pts(st.last)}<\/td><td>${mt&&!(mt.queue||[]).includes(c.id)?`<button class="b s" data-act="qadd" data-id="${esc(c.id)}">Queue<\/button> `:''}<button class="b p s" data-act="draftpick" data-id="${esc(c.id)}" ${myTurn?'':'disabled'}>Draft<\/button><\/td><\/tr>`).join('')||'<tr><td class="l muted">The pool is empty. Add creators on the Players tab.<\/td><td><\/td><td><\/td><td><\/td><\/tr>'}<\/tbody><\/table><\/div>
     ${myTurn?'':'<p class="muted" style="margin:10px 0 0">Draft buttons turn on when your team is on the clock. The commissioner can also pick for anyone.<\/p>'}<\/section>`}`;
 }
 function players(){
@@ -723,6 +729,16 @@ document.addEventListener('click',async e=>{
   if(act==='tradeaccept'){await tradeAccept(id);return}
   if(act==='tradedecline'){await tradeSet(id,'declined');return}
   if(act==='tradecancel'){await tradeSet(id,'cancelled');return}
+  if(act==='shuffle'&&isCommish&&!S.picks.length){
+    const a=[...S.managers];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+    for(let i=0;i<a.length;i++)await guard(db.doc('teams/'+a[i].id).update({idx:i}));
+    toast('Draft order randomized.');return}
+  if(['qadd','qup','qdown','qrm'].includes(act)&&canManage(me)){
+    const m=mgr(me),q=[...(m.queue||[])],i=q.indexOf(id);
+    if(act==='qadd'){if(i<0)q.push(id)}else if(i>=0){
+      if(act==='qrm')q.splice(i,1);
+      else{const j=act==='qup'?i-1:i+1;if(j>=0&&j<q.length)[q[i],q[j]]=[q[j],q[i]]}}
+    await guard(db.doc('teams/'+me).update({queue:q}));return}
   if(act==='startclock'&&isCommish){await guard(db.doc('league/clock').set({k:S.picks.length,t:Date.now()}));return}
   if(act==='autopick'&&isCommish){const b=bestAvailable()[0];if(b)await doPick(b.c.id);else toast('No creators left to pick.');return}
   if(act==='undo'&&isCommish){const p=S.picks[S.picks.length-1];if(p){await guard(db.doc('picks/'+pid(p.k)).delete());await setRoster(p.m,S.rosters[p.m].filter(c=>c!==p.c));if(D.clock)await guard(db.doc('league/clock').set({k:p.k,t:Date.now()}))}return}
@@ -777,6 +793,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;if(!S)return;
   if(t.id==='wsel'){wk=+t.value;wkTouched=true;render();return}
   if(t.dataset.avatar&&canManage(t.dataset.avatar)){const f=t.files&&t.files[0];t.value='';if(f)await setAvatar(t.dataset.avatar,f);return}
+  if(t.dataset.auto&&canManage(t.dataset.auto)){await guard(db.doc('teams/'+t.dataset.auto).update({auto:t.checked}));return}
   if(t.id==='trade-to'){TF.to=t.value;TF.get.clear();render();return}
   if(t.dataset.tg){const s=t.dataset.tg==='give'?TF.give:TF.get;t.checked?s.add(t.dataset.id):s.delete(t.dataset.id);render();return}
   if(t.id==='mesel'||t.id==='mesel2'){me=t.value;swap=null;muSel=null;TF.give.clear();TF.get.clear();render();return}
@@ -800,12 +817,21 @@ function tickClock(){
   const left=Math.ceil((D.clock.t+secs*1000-Date.now())/1000);
   el.textContent=left>0?`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:"Time's up";
   el.className='timer'+(left<=10?' hot':'');
-  if(left<=0&&isCommish&&autoFiredK!==n){
-    autoFiredK=n;const b=bestAvailable()[0];
-    if(b){doPick(b.c.id);setTimeout(()=>{if(S&&S.picks.length===n)autoFiredK=-1},4000)}
-  }
 }
-setInterval(tickClock,1000);
+function autoChoice(m){
+  const free=new Set(bestAvailable().map(x=>x.c.id)),q=(m.queue||[]).find(c=>free.has(c));
+  return q||(bestAvailable()[0]||{c:{}}).c.id;
+}
+function autoTick(){
+  if(!S||!isCommish||!canWrite)return;
+  const T=totalPicks(),n=S.picks.length;if(n>=T||autoFiredK===n)return;
+  const cur=teamAt(S,n),secs=S.settings.pickSeconds;
+  const expired=secs&&D.clock&&D.clock.k===n&&Date.now()>D.clock.t+secs*1000;
+  if(!(expired||(cur.auto&&D.clock&&D.clock.k===n)||(cur.auto&&!secs)))return;
+  const c=autoChoice(cur);if(!c)return;
+  autoFiredK=n;doPick(c);setTimeout(()=>{if(S&&S.picks.length===n)autoFiredK=-1},4000);
+}
+setInterval(tickClock,1000);setInterval(autoTick,1500);
 
 /* ---------- boot ---------- */
 async function boot(d){
