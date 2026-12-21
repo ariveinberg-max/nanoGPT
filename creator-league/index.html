@@ -272,7 +272,7 @@ function assemble(){
   S={settings:{...DEF,...D.cfg.settings},
     managers:[...D.teams].sort((a,b)=>a.idx-b.idx),
     creators:[...D.creators].sort((a,b)=>a.name.localeCompare(b.name)),
-    weeks:[...D.weeks].sort((a,b)=>a.i-b.i).map(w=>({id:w.id,views:w.views||{},totals:w.totals||{}})),
+    weeks:[...D.weeks].sort((a,b)=>a.i-b.i).map(w=>({id:w.id,views:w.views||{},totals:w.totals||{},rosters:w.rosters||null})),
     rosters:{},picks:[...D.picks].sort((a,b)=>a.k-b.k),trades:[...D.trades].sort((a,b)=>b.created-a.created)};
   S.managers.forEach(m=>S.rosters[m.id]=m.roster||[]);
   deriveViews();
@@ -327,7 +327,10 @@ function weekScores(wi){
 }
 const nStart=()=>S.settings.starters;
 const starters=mid=>(S.rosters[mid]||[]).slice(0,nStart());
-function teamScore(mid,wi,sc){sc=sc||weekScores(wi);return starters(mid).reduce((a,c)=>a+(sc[c]?.total||0),0)}
+/* A finished week keeps the rosters saved when the next week was added; the newest week uses live rosters. */
+const rosterAt=(mid,wi)=>S.weeks[wi]?.rosters?.[mid]||S.rosters[mid]||[];
+const startersAt=(mid,wi)=>rosterAt(mid,wi).slice(0,nStart());
+function teamScore(mid,wi,sc){sc=sc||weekScores(wi);return startersAt(mid,wi).reduce((a,c)=>a+(sc[c]?.total||0),0)}
 function schedule(){
   const ids=S.managers.map(m=>m.id);if(ids.length%2)ids.push(null);
   const n=ids.length,rounds=[];let arr=[...ids];
@@ -403,7 +406,7 @@ function matchup(){
   const p=done?winProb(sa,sb):winProb(pa,pb),pA=Math.round(p*100),pB=100-pA;
   const arrow=(s,pj)=>done&&s>pj?'<span class="up">▲</span>':done&&s<pj?'<span class="dn">▼</span>':'';
   const tn=(m,r)=>{const st=streak(m.id);return `${esc(oname(m))} • ${recFull(r)}${st?` <span class="${st.r}">(${st.t})</span>`:''}`};
-  const ra=S.rosters[a],rb=S.rosters[b],rows=[];
+  const ra=rosterAt(a,wk),rb=rosterAt(b,wk),rows=[];
   for(let i=0;i<Math.max(ra.length,rb.length);i++)rows.push(pRow(ra,rb,i,sc,n));
   let top=null;[...ra,...rb].forEach(c=>{if(sc[c]&&sc[c].views&&(!top||sc[c].total>sc[top].total))top=c});
   const fill=(pc,other)=>`<div class="trk${other?' r':''}"><i style="width:${pc}%;background:${pc>=50?'var(--win)':'var(--loss)'}"></i></div>`;
@@ -510,11 +513,13 @@ function weeks(){
   const can=canViews();
   if(!S.weeks.length)return `<section class="card"><h2>Weekly views<\/h2><p class="muted">No weeks yet.<\/p>${can?'<button class="b p" data-act="addweek">Start week 1<\/button>':''}<\/section>`;
   const LT=!!S.settings.lifetime;
+  const locked=!!S.weeks[wk].rosters,isLast=wk===S.weeks.length-1;
   const sc=weekScores(wk),rows=[...S.creators].sort((a,b)=>sc[b.id].total-sc[a.id].total);
   return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Weekly views<\/h2>
     <span class="row"><select id="wsel" aria-label="Week">${S.weeks.map((_,i)=>`<option value="${i}" ${i===wk?'selected':''}>Week ${i+1}<\/option>`).join('')}<\/select>
     ${can?'<button class="b" data-act="addweek">Add week<\/button>':''}${isCommish?'<button class="b" data-act="delweek">Delete week<\/button>':''}<\/span><\/div>
     <p class="muted">${can?(LT?'Type each creator\'s current <b>lifetime total</b> as the site shows it. The app subtracts last week\'s total to get this week\'s views. Press Enter or tab out to save.':'Enter each creator\'s total views for the week from the platform\'s public counter or analytics. Press Enter or tab out to save; everyone sees the update.'):'Only the commissioner enters views.'+' You can see the numbers below.'}<\/p>
+    ${locked?'<p class="muted">Rosters are locked for this week. Trades and add/drops made since only count from the next week.<\/p>':''}${!locked&&isLast&&played(wk)&&can?'<p class="muted" style="color:var(--hot)">Done entering this week? Click <b>Add week<\/b> to lock everyone\'s rosters for it. Moves made after that count from next week.<\/p>':''}
     ${LT&&!S.weeks.slice(0,wk).some(w=>Object.keys(w.totals).length)?'<p class="muted" style="color:var(--hot)">This is the first week with totals, so it sets the baseline. Scoring starts next week.<\/p>':''}
     <div class="scroll"><table><thead><tr><th class="l">Creator<\/th><th class="l">Owner<\/th><th>${LT?'Lifetime total':'Views'}<\/th>${LT?'<th>This week<\/th>':''}<th>vs last wk<\/th><th>Points<\/th><\/tr><\/thead>
     <tbody>${rows.map(c=>{const x=sc[c.id],o=ownerOf(c.id),d=x.prev?Math.round((x.views/x.prev-1)*100):null,i=o?S.rosters[o.id].indexOf(c.id):-1;
@@ -703,7 +708,7 @@ document.addEventListener('click',async e=>{
     $('#bulk').value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(nm=>{if(!have.has(nm.toLowerCase())){have.add(nm.toLowerCase());add.push(nm)}});
     await batch(add.map(nm=>()=>db.doc('creators/c'+uid()).set({name:nm})));
     $('#bulk').value='';const el=$('#bulkmsg');if(el)el.textContent=`Added ${add.length}.`;return}
-  if(act==='addweek'&&canViews()){const i=S.weeks.length;wantWk=i;wkTouched=true;await guard(db.doc('weeks/w'+String(i+1).padStart(3,'0')+uid().slice(0,2)).set({i,views:{}}));if(S.weeks.length>i){wk=i;wantWk=null}render();return}
+  if(act==='addweek'&&canViews()){const i=S.weeks.length;const lastW=S.weeks[i-1];if(lastW&&!lastW.rosters)await guard(db.doc('weeks/'+lastW.id).update({rosters:Object.fromEntries(S.managers.map(m=>[m.id,[...(S.rosters[m.id]||[])]]))}));wantWk=i;wkTouched=true;await guard(db.doc('weeks/w'+String(i+1).padStart(3,'0')+uid().slice(0,2)).set({i,views:{}}));if(S.weeks.length>i){wk=i;wantWk=null}render();return}
   if(act==='delweek'&&isCommish&&S.weeks.length){await guard(db.doc('weeks/'+S.weeks[wk].id).delete());wk=Math.max(0,wk-1);render();return}
   if(act==='import'&&canViews()){
     const upd={};let n=0,miss=[];
