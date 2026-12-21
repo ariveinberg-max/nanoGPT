@@ -98,6 +98,9 @@ textarea{width:100%;min-height:100px;font:13px/1.4 ui-monospace,Menlo,monospace}
 #toast[hidden]{display:none}
 .brand .chip:empty{display:none}
 .brand .chip:first-of-type{margin-left:auto}
+.timer{font:800 32px var(--display);font-variant-numeric:tabular-nums;border:2px solid var(--line);border-radius:8px;padding:0 12px;min-width:92px;text-align:center}
+.timer.hot{color:var(--hot);border-color:var(--hot)}
+.timer:empty{display:none}
 </style>
 </head>
 <body>
@@ -112,10 +115,10 @@ textarea{width:100%;min-height:100px;font:13px/1.4 ui-monospace,Menlo,monospace}
 <script>
 const COLORS=['#1d4ed8','#c2410c','#7e22ce','#0f766e','#be123c','#4d7c0f','#a16207','#0369a1'];
 const TABS=[['matchup','Matchup'],['standings','Standings'],['team','My team'],['draft','Draft'],['players','Players'],['weeks','Weekly views'],['settings','League']];
-const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0};
+const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90};
 let S=null, tab='matchup', wk=0, me=null, swap=null, armReset=false, stale=false, stalled=false, fatal=null;
-let db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
-const D={cfg:null,teams:[],creators:[],weeks:[],picks:[]}, loaded={};
+let autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
+const D={clock:null,cfg:null,teams:[],creators:[],weeks:[],picks:[]}, loaded={};
 const KEYS=['cfg','teams','creators','weeks','picks'];
 
 /* ---------- helpers ---------- */
@@ -194,6 +197,7 @@ async function loadNames(){
 function subscribe(){
   const err=e=>{fatal=e;render()};
   const mk=(key,list,f)=>list.onSnapshot(s=>{D[key]=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)loaded[key]=true;changed();if(key==='teams')loadNames()},err);
+  db.doc('league/clock').onSnapshot(s=>{D.clock=s.exists?s.data():null;changed()},err);
   db.doc('league/cfg').onSnapshot(s=>{D.cfg=s.exists?s.data():null;if(!s.metadata.fromCache)loaded.cfg=true;changed()},err);
   mk('teams',db.collection('teams'));mk('creators',db.collection('creators'));mk('weeks',db.collection('weeks'));mk('picks',db.collection('picks'));
   setTimeout(()=>{if(!ready()){stalled=true;render()}},10000);
@@ -297,8 +301,8 @@ function draft(){
     cells+=pk?`<div class="cell f" style="background:${col(m.color)}">${esc(cname(pk.c))}<small>${lab}<\/small><\/div>`:`<div class="cell ${idx===n?'now':''}">${idx===n?'On the clock':''}<small>${lab}<\/small><\/div>`;
   }
   return `<section class="card"><div class="clock">${done?'<b>Draft complete<\/b><span class="muted">Add free agents from the Players tab.<\/span>'
-    :`${badge(cur)}<b>Pick ${n+1} of ${T}<\/b><span>${myTurn&&cur.owner===myId?'<b style="color:var(--hot)">You are on the clock<\/b>':esc(cur.name)+' ('+esc(oname(cur))+') is on the clock'}<\/span>`}
-    ${isCommish?`<span class="row" style="margin-left:auto">${done?'':`<button class="b p" data-act="autopick">Pick for ${esc(cur.name)}<\/button>`}<button class="b" data-act="undo" ${n?'':'disabled'}>Undo pick<\/button><button class="b" data-act="restart" ${n?'':'disabled'}>Restart draft<\/button><\/span>`:''}<\/div><\/section>
+    :`${badge(cur)}<b>Pick ${n+1} of ${T}<\/b><span class="timer" id="clk"><\/span><span>${myTurn&&cur.owner===myId?'<b style="color:var(--hot)">You are on the clock<\/b>':esc(cur.name)+' ('+esc(oname(cur))+') is on the clock'}<\/span>`}
+    ${isCommish?`<span class="row" style="margin-left:auto">${done||!S.settings.pickSeconds||(D.clock&&D.clock.k===n)?'':`<button class="b p" data-act="startclock">${n?'Resume':'Start'} timer<\/button>`}${done?'':`<button class="b p" data-act="autopick">Pick for ${esc(cur.name)}<\/button>`}<button class="b" data-act="undo" ${n?'':'disabled'}>Undo pick<\/button><button class="b" data-act="restart" ${n?'':'disabled'}>Restart draft<\/button><\/span>`:''}<\/div><\/section>
   <section class="card"><h2>Draft board<\/h2><div class="scroll"><div class="board" style="grid-template-columns:repeat(${M},1fr)">
     ${S.managers.map(m=>`<div class="colh" style="color:${col(m.color)}">${esc(m.name)}<\/div>`).join('')}${cells}<\/div><\/div>
     <p class="muted" style="margin:10px 0 0">Snake draft: the order reverses every round. Pick numbers read round.pick. Picks appear live for everyone.<\/p><\/section>
@@ -351,7 +355,7 @@ function settings(){
     <p class="muted" style="margin:10px 0 0">Share this page with your league as Contributors so they can claim a team. A manager can set their own lineup and add or drop players; the commissioner can edit everything.<\/p><\/section>
   <section class="card"><h2>Scoring<\/h2><div class="grid">${f('viewsPerPoint','Views per 1 point')}${f('topBonus','Bonus: #1 creator of the week')}${f('growthBonus','Bonus: growth')}${f('growthPct','Growth threshold (% over last week)')}<\/div>
     <p class="muted" style="margin:12px 0 0">Each creator scores views ÷ ${fmt(s.viewsPerPoint)}, plus ${s.topBonus} for the week's most-viewed creator, plus ${s.growthBonus} for beating last week by ${s.growthPct}%+. A team's score is the sum of its starters.<\/p><\/section>
-  <section class="card"><h2>League rules<\/h2><div class="grid">${f('rosterSize','Roster size',1,locked)}${f('starters','Starters per team')}${f('playoffTeams','Playoff teams')}
+  <section class="card"><h2>League rules<\/h2><div class="grid">${f('pickSeconds','Draft pick timer (seconds, 0 = off)')}${f('rosterSize','Roster size',1,locked)}${f('starters','Starters per team')}${f('playoffTeams','Playoff teams')}
     <label class="f">Who enters weekly views<select id="s-openViews" data-set="openViews" ${c?'':'disabled'}><option value="0" ${s.openViews?'':'selected'}>Commissioner only<\/option><option value="1" ${s.openViews?'selected':''}>Any manager<\/option><\/select><\/label><\/div>
     <p class="muted" style="margin:12px 0 0">${c?'You are the commissioner.':'Only the commissioner changes these.'} Roster size locks once the draft starts.<\/p><\/section>
   ${c?`<section class="card"><h2>Commissioner tools<\/h2><div class="row"><button class="b" data-act="copy">Copy league export<\/button>
@@ -387,6 +391,7 @@ function render(){
   else if(!S)html=setup();
   else html=(!canWrite?'<div class="card muted">You can view this league but not edit it. Ask the commissioner to share it with you as a Contributor.<\/div>':'')+VIEWS[tab]();
   $('#view').innerHTML=html;
+  tickClock();
   if(id){const e=document.getElementById(id);if(e&&e.tagName!=='SELECT'){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
 }
 
@@ -400,6 +405,7 @@ async function doPick(cid){
   if(snap.size!==n||snap.docs.some(d=>d.data().c===cid))return toast('The board just changed. Check it and pick again.');
   await guard(db.doc('picks/'+pid(n)).set({k:n,m:m.id,c:cid}));
   await guard(db.doc('teams/'+m.id).update({roster:[...S.rosters[m.id].filter(c=>c!==cid),cid]}));
+  if(S.settings.pickSeconds&&D.clock&&n+1<totalPicks())await guard(db.doc('league/clock').set({k:n+1,t:Date.now()}));
 }
 async function freshOwner(cid){const s=await db.collection('teams').get();return s.docs.find(d=>(d.data().roster||[]).includes(cid))}
 async function doAdd(cid){
@@ -421,9 +427,10 @@ document.addEventListener('click',async e=>{
     t.disabled=true;await startLeague(blankLeague(names,Math.max(2,+$('#su-roster').value||6),Math.max(1,+$('#su-start').value||4)));return}
   if(!S)return;
   if(act==='draftpick'){await doPick(id);return}
+  if(act==='startclock'&&isCommish){await guard(db.doc('league/clock').set({k:S.picks.length,t:Date.now()}));return}
   if(act==='autopick'&&isCommish){const b=bestAvailable()[0];if(b)await doPick(b.c.id);else toast('No creators left to pick.');return}
-  if(act==='undo'&&isCommish){const p=S.picks[S.picks.length-1];if(p){await guard(db.doc('picks/'+pid(p.k)).delete());await setRoster(p.m,S.rosters[p.m].filter(c=>c!==p.c))}return}
-  if(act==='restart'&&isCommish){await batch([...S.picks.map(p=>()=>db.doc('picks/'+pid(p.k)).delete()),...S.managers.map(m=>()=>db.doc('teams/'+m.id).update({roster:[]}))]);return}
+  if(act==='undo'&&isCommish){const p=S.picks[S.picks.length-1];if(p){await guard(db.doc('picks/'+pid(p.k)).delete());await setRoster(p.m,S.rosters[p.m].filter(c=>c!==p.c));if(D.clock)await guard(db.doc('league/clock').set({k:p.k,t:Date.now()}))}return}
+  if(act==='restart'&&isCommish){await batch([...S.picks.map(p=>()=>db.doc('picks/'+pid(p.k)).delete()),...S.managers.map(m=>()=>db.doc('teams/'+m.id).update({roster:[]})),()=>db.doc('league/clock').delete()]);return}
   if(act==='swap'&&canManage(me)){
     const r=[...S.rosters[me]];
     if(!swap)swap=id;else if(swap===id)swap=null;
@@ -456,7 +463,7 @@ document.addEventListener('click',async e=>{
   if(act==='reset-no'){armReset=false;render();return}
   if(act==='reset-yes'&&isCommish){armReset=false;
     const del=p=>()=>db.doc(p).delete();
-    await batch([...S.picks.map(p=>del('picks/'+pid(p.k))),...D.teams.map(x=>del('teams/'+x.id)),...D.creators.map(x=>del('creators/'+x.id)),...D.weeks.map(x=>del('weeks/'+x.id)),del('league/cfg')]);
+    await batch([...S.picks.map(p=>del('picks/'+pid(p.k))),...D.teams.map(x=>del('teams/'+x.id)),...D.creators.map(x=>del('creators/'+x.id)),...D.weeks.map(x=>del('weeks/'+x.id)),del('league/cfg'),del('league/clock')]);
     tab='matchup';return}
 });
 document.addEventListener('input',e=>{
@@ -481,6 +488,21 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('focusout',()=>{if(stale)setTimeout(()=>{if(stale&&!typing())render()},250)});
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(S&&VIEWS[h]){tab=h;render()}});
+
+/* ---------- pick timer ---------- */
+function tickClock(){
+  const el=$('#clk');if(!S||!el)return;
+  const T=totalPicks(),n=S.picks.length,secs=S.settings.pickSeconds;
+  if(!secs||n>=T||!D.clock||D.clock.k!==n){el.textContent='';return}
+  const left=Math.ceil((D.clock.t+secs*1000-Date.now())/1000);
+  el.textContent=left>0?`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:"Time's up";
+  el.className='timer'+(left<=10?' hot':'');
+  if(left<=0&&isCommish&&autoFiredK!==n){
+    autoFiredK=n;const b=bestAvailable()[0];
+    if(b){doPick(b.c.id);setTimeout(()=>{if(S&&S.picks.length===n)autoFiredK=-1},4000)}
+  }
+}
+setInterval(tickClock,1000);
 
 /* ---------- boot ---------- */
 async function boot(d){
