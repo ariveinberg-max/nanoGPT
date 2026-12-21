@@ -102,7 +102,6 @@ textarea{width:100%;min-height:100px;font:13px/1.4 ui-monospace,Menlo,monospace}
 /* ---- app shell ---- */
 .top{background:#000;color:#fff;position:sticky;top:0;z-index:5}
 .hdr{max-width:760px;margin:0 auto;padding:12px 16px 0;display:flex;align-items:center;gap:12px}
-.shield{width:36px;height:40px;flex:none}
 .tsel{position:relative;display:flex;align-items:center;gap:8px;min-width:0;flex:1}
 .tsel span.t{font:700 26px/1.1 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tsel svg{flex:none}
@@ -192,19 +191,17 @@ main>section.card,main>.card{margin:14px 14px 0}
 .trh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .trb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
 .trb small{display:block;color:var(--muted)}
-.shield{width:40px;height:40px;flex:none}
 #hb:empty{display:none}
 #hb{display:inline-flex}
 #hb .badge{width:30px;height:30px;font-size:12px}
 .fbtn{flex:none;display:inline-block;cursor:pointer;font:700 13px var(--body);padding:5px 10px;border:1px solid var(--line,#444);border-radius:6px;background:var(--card);color:#fff}
 .fbtn.dis{opacity:.4;pointer-events:none}
 </style>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20108%20120%22%3E%3Crect%20x=%226%22%20y=%2212%22%20width=%2296%22%20height=%2296%22%20rx=%2228%22%20fill=%22%23ff7a1a%22/%3E%3Ctext%20x=%2254%22%20y=%2288%22%20text-anchor=%22middle%22%20font-family=%22Barlow%20Condensed,Arial,sans-serif%22%20font-weight=%22800%22%20font-size=%2284%22%20fill=%22%23fff%22%3Ek%3C/text%3E%3Ccircle%20cx=%2286%22%20cy=%2230%22%20r=%228%22%20fill=%22%23ffd24a%22/%3E%3C/svg%3E">
 </head>
 <body>
 <div class="top">
   <div class="hdr">
-    <svg class="shield" viewBox="0 0 108 120" role="img" aria-label="kengritos logo"><rect x="6" y="12" width="96" height="96" rx="28" fill="#ff7a1a"/><text x="54" y="88" text-anchor="middle" font-family="Barlow Condensed,Arial,sans-serif" font-weight="800" font-size="84" fill="#fff">k</text><circle cx="86" cy="30" r="8" fill="#ffd24a"/></svg>
+
     <label class="tsel" id="tsel"><span id="hb"></span><span class="t" id="tname">Creator Fantasy League</span>
       <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 1l7 7 7-7" fill="none" stroke="#fff" stroke-width="2.500"/></svg>
       <select id="mesel" aria-label="Switch team"></select></label>
