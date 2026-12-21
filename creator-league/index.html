@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator fantasy league</title>
+<meta name="claude:search" content="A fantasy-league manager for adult content creators. Teams draft creators in a snake draft, then score points each week from view counts, with bonuses for growth and weekly top spot. Shows standings, rosters, weekly view entry and scoring rules. Works like fantasy football for creators; sample data uses fictional names.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: sticky header + tab strip over a single content column, tables scroll inside their own box */
+  --ink:#16213a; --paper:#f6f5f2; --card:#ffffff; --line:#dcd9d2; --muted:#667085;
+  --accent:#c4165a; --gold:#b7791f; --good:#1f8a5b;
+  --display:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ink:#e8ebf4; --paper:#10151f; --card:#18202e; --line:#2b3446; --muted:#93a0b8;
+  --accent:#ff5c93; --gold:#e5b04a; --good:#47c58d; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --ink:#e8ebf4; --paper:#10151f; --card:#18202e; --line:#2b3446; --muted:#93a0b8;
+  --accent:#ff5c93; --gold:#e5b04a; --good:#47c58d; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.45 var(--body)}
+header{padding:20px 16px 0;max-width:1000px;margin:0 auto}
+h1{font:700 34px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);margin:6px 0 0;font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto;margin:16px auto 0;max-width:1000px;padding:0 16px;border-bottom:1px solid var(--line)}
+nav button{font:600 15px var(--body);background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:10px 12px;cursor:pointer;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 56px;display:grid;gap:20px}
+h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.03em;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+th:first-child,td:first-child,.l{text-align:left}
+tr:last-child td{border-bottom:0}
+.rank{font:700 20px var(--display);color:var(--muted);width:36px}
+.top .rank{color:var(--accent)}
+.bar{height:6px;background:var(--line);border-radius:3px;min-width:80px;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.pill{display:inline-block;font:600 11px var(--body);letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.pill.cap{border-color:var(--gold);color:var(--gold)}
+.pill.up{border-color:var(--good);color:var(--good)}
+.pill.fa{border-style:dashed}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+button.b,select,input,textarea{font:500 15px var(--body);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+button.b{cursor:pointer;font-weight:600}
+button.b.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.b:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=number]{width:130px;text-align:right}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted);font-size:14px}
+.clock{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.clock b{font:700 28px var(--display);text-transform:uppercase}
+ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.plain li{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pick{cursor:pointer}
+label.f{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,Menlo,monospace}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Creator <span>Fantasy</span> League</h1>
+  <p class="sub">Draft creators. Score points from weekly views. Sample data uses fictional stage names.</p>
+</header>
+<nav id="tabs" role="tablist"></nav>
+<main id="view"></main>
+
+<script>
+const KEY='creator-league-v1';
+const TABS=[['standings','Standings'],['draft','Draft'],['rosters','Rosters'],['weeks','Weekly views'],['rules','Rules & data']];
+let S, tab='standings', weekIdx=0;
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const pts=n=>(Math.round(n*10)/10).toFixed(1);
+const uid=()=>Math.random().toString(36).slice(2,9);
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- seed ---------- */
+function seed(){
+  const r=rng(42);
+  const names=['Velvet Marlowe','Scarlett Vane','Jade Calloway','Roxy Dune','Mika Nox','Lola Fontaine','Dante Rush','Cleo Summers','Atlas Cole','Nina Starling','Rex Hollander','Bianca Lux','Jett Morrow','Sable Quinn','Ivy Thorne','Marco Vega','Luna Reyes','Kai Storm','Opal Rivers','Zane Archer'];
+  const creators=names.map((n,i)=>({id:'c'+i,name:n,base:1800000*Math.pow(.88,i)+120000*r()}));
+  const weeks=[1,2,3].map(()=>({views:{}}));
+  creators.forEach(c=>{let v=c.base;weeks.forEach(w=>{v*=.85+.35*r();w.views[c.id]=Math.round(v)})});
+  const managers=['Team Velvet','Night Shift','The Algorithm','Prime Time'].map((n,i)=>({id:'m'+i,name:n}));
+  const s={
+    settings:{viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,captainMult:1.5,rosterSize:4},
+    managers,creators:creators.map(({id,name})=>({id,name})),weeks,picks:[],captains:{}
+  };
+  const order=[...creators].sort((a,b)=>b.base*(.75+.5*r())-a.base*(.75+.5*r())).map(c=>c.id);
+  s.picks=order.slice(0,managers.length*s.settings.rosterSize);
+  managers.forEach(m=>{const p=rosterOf(s,m.id);s.captains[m.id]=p[0]});
+  return s;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} window.claude?.hot?.snapshot?.(()=>({S,tab,weekIdx}))}
+
+/* ---------- draft math ---------- */
+function teamForPick(s,n){const M=s.managers.length,round=Math.floor(n/M),i=n%M;return s.managers[round%2?M-1-i:i]}
+function rosterOf(s,mid){return s.picks.filter((_,n)=>teamForPick(s,n).id===mid)}
+const totalPicks=s=>s.managers.length*s.settings.rosterSize;
+const ownerOf=(s,cid)=>{const n=s.picks.indexOf(cid);return n<0?null:teamForPick(s,n)};
+const cName=id=>S.creators.find(c=>c.id===id)?.name??'?';
+
+/* ---------- scoring ---------- */
+function weekScores(wi){
+  const {viewsPerPoint:vpp,topBonus,growthBonus,growthPct}=S.settings;
+  const w=S.weeks[wi], prev=S.weeks[wi-1], out={};
+  const ranked=Object.entries(w.views).sort((a,b)=>b[1]-a[1]);
+  const topId=ranked.length&&ranked[0][1]>0?ranked[0][0]:null;
+  S.creators.forEach(c=>{
+    const v=+w.views[c.id]||0, pv=prev?+prev.views[c.id]||0:0;
+    const base=v/vpp, top=c.id===topId?topBonus:0;
+    const grew=prev&&pv>0&&v>=pv*(1+growthPct/100)?growthBonus:0;
+    out[c.id]={views:v,prev:prev?pv:null,base,top,grew,total:base+top+grew};
+  });
+  return out;
+}
+function teamWeek(wi){
+  const sc=weekScores(wi), res={};
+  S.managers.forEach(m=>{
+    let t=0;
+    rosterOf(S,m.id).forEach(cid=>{
+      const x=sc[cid]; if(!x)return;
+      t+= cid===S.captains[m.id] ? x.total*S.settings.captainMult : x.total;
+    });
+    res[m.id]=t;
+  });
+  return res;
+}
+
+/* ---------- views ---------- */
+function renderTabs(){
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}</button>`).join('');
+}
+function standings(){
+  const per=S.weeks.map((_,i)=>teamWeek(i));
+  const rows=S.managers.map(m=>({m,w:per.map(p=>p[m.id]),tot:per.reduce((a,p)=>a+p[m.id],0)})).sort((a,b)=>b.tot-a.tot);
+  const max=Math.max(1,...rows.map(r=>r.tot));
+  const last=S.weeks.length-1;
+  const sc=last>=0?weekScores(last):{};
+  const leaders=Object.entries(sc).sort((a,b)=>b[1].total-a[1].total).slice(0,5);
+  return `
+  <section class="card"><h2>Standings</h2><div class="scroll"><table>
+    <thead><tr><th>#</th><th class="l">Team</th>${S.weeks.map((_,i)=>`<th>Wk ${i+1}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${rows.map((r,i)=>`<tr class="${i===0?'top':''}"><td class="rank">${i+1}</td>
+      <td class="l"><b>${esc(r.m.name)}</b><div class="bar"><i style="width:${r.tot/max*100}%"></i></div></td>
+      ${r.w.map(x=>`<td>${pts(x)}</td>`).join('')}<td><b>${pts(r.tot)}</b></td></tr>`).join('')}</tbody></table></div></section>
+  ${last>=0?`<section class="card"><h2>Week ${last+1} top creators</h2><div class="scroll"><table>
+    <thead><tr><th class="l">Creator</th><th class="l">Owner</th><th>Views</th><th>Points</th></tr></thead>
+    <tbody>${leaders.map(([id,x])=>{const o=ownerOf(S,id);return `<tr><td class="l"><b>${esc(cName(id))}</b>${x.top?' <span class="pill cap">Top spot</span>':''}${x.grew?' <span class="pill up">Growth</span>':''}</td>
+      <td class="l">${o?esc(o.name):'<span class="pill fa">Free agent</span>'}</td><td>${fmt(x.views)}</td><td><b>${pts(x.total)}</b></td></tr>`}).join('')}</tbody></table></div></section>`:''}`;
+}
+function draft(){
+  const n=S.picks.length,T=totalPicks(S),done=n>=T;
+  const cur=done?null:teamForPick(S,n);
+  const pool=S.creators.filter(c=>!S.picks.includes(c.id));
+  const latest=S.weeks.length?weekScores(S.weeks.length-1):{};
+  pool.sort((a,b)=>(latest[b.id]?.views||0)-(latest[a.id]?.views||0));
+  return `
+  <section class="card"><div class="clock">
+    ${done?'<b>Draft complete</b><span class="muted">'+T+' picks made. Free agents do not score.</span>'
+      :`<b>Pick ${n+1} of ${T}</b><span>On the clock: <b>${esc(cur.name)}</b></span>`}
+    <span class="row" style="margin-left:auto"><button class="b" data-act="undo" ${n?'':'disabled'}>Undo last pick</button>
+    <button class="b" data-act="reset-draft" ${n?'':'disabled'}>Restart draft</button></span></div>
+    <p class="muted" style="margin:10px 0 0">Snake order: the round reverses each time. Pick a creator below to draft them.</p></section>
+  <section class="card"><h2>Available creators (${pool.length})</h2><div class="scroll"><table>
+    <thead><tr><th class="l">Creator</th><th>Last week views</th><th></th></tr></thead>
+    <tbody>${pool.map(c=>`<tr><td class="l"><b>${esc(c.name)}</b></td><td>${latest[c.id]?fmt(latest[c.id].views):'–'}</td>
+      <td><button class="b p" data-act="pick" data-id="${c.id}" ${done?'disabled':''}>Draft</button></td></tr>`).join('')||'<tr><td class="l muted">Everyone is drafted.</td><td></td><td></td></tr>'}</tbody></table></div>
+    <form id="addc" class="row" style="margin-top:12px"><input id="newc" placeholder="Add a creator (stage name)" required aria-label="New creator name"><button class="b">Add to pool</button></form></section>`;
+}
+function rosters(){
+  const sc=S.weeks.length?weekScores(S.weeks.length-1):{};
+  return `<div class="grid">${S.managers.map(m=>{
+    const r=rosterOf(S,m.id);
+    return `<section class="card"><h2>${esc(m.name)}</h2><ul class="plain">${r.map(id=>`<li><span>${esc(cName(id))} ${S.captains[m.id]===id?'<span class="pill cap">Captain</span>':''}</span>
+      <span class="row"><span class="muted">${sc[id]?pts(sc[id].total)+' pts':''}</span>${S.captains[m.id]===id?'':`<button class="b" data-act="cap" data-m="${m.id}" data-id="${id}">Make captain</button>`}</span></li>`).join('')||'<li class="muted">No picks yet.</li>'}</ul>
+      <p class="muted" style="margin:10px 0 0">Captain scores ×${S.settings.captainMult}.</p></section>`}).join('')}</div>`;
+}
+function weeks(){
+  if(!S.weeks.length)return `<section class="card"><h2>Weekly views</h2><p class="muted">No weeks yet.</p><button class="b p" data-act="addweek">Start week 1</button></section>`;
+  weekIdx=Math.min(weekIdx,S.weeks.length-1);
+  const sc=weekScores(weekIdx);
+  const rows=[...S.creators].sort((a,b)=>sc[b.id].total-sc[a.id].total);
+  return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Weekly views</h2>
+    <span class="row"><select id="wsel" aria-label="Week">${S.weeks.map((_,i)=>`<option value="${i}" ${i===weekIdx?'selected':''}>Week ${i+1}</option>`).join('')}</select>
+    <button class="b" data-act="addweek">Add week</button><button class="b" data-act="delweek">Delete week</button></span></div>
+    <p class="muted">Enter each creator's total views for the week, from the platform's own public counter or analytics. Points recalculate as you type.</p>
+    <div class="scroll"><table><thead><tr><th class="l">Creator</th><th class="l">Owner</th><th>Views</th><th>vs last wk</th><th>Points</th></tr></thead>
+    <tbody>${rows.map(c=>{const x=sc[c.id],o=ownerOf(S,c.id);const d=x.prev?Math.round((x.views/x.prev-1)*100):null;
+      return `<tr><td class="l"><b>${esc(c.name)}</b>${x.top?' <span class="pill cap">Top</span>':''}${x.grew?' <span class="pill up">Growth</span>':''}</td>
+      <td class="l">${o?esc(o.name):'<span class="pill fa">Free agent</span>'}</td>
+      <td><input type="number" min="0" step="1" id="v-${c.id}" data-view="${c.id}" value="${x.views}" aria-label="${esc(c.name)} views"></td>
+      <td>${d===null?'–':(d>0?'+':'')+d+'%'}</td><td><b>${pts(x.total)}</b></td></tr>`}).join('')}</tbody></table></div></section>
+  <section class="card"><h2>Paste import</h2><p class="muted">One creator per line as <code>name, views</code>. Names must match the pool. Fills the selected week.</p>
+    <textarea id="paste" placeholder="Velvet Marlowe, 1250000"></textarea><div class="row" style="margin-top:8px"><button class="b p" data-act="import">Import views</button><span class="muted" id="impmsg"></span></div></section>`;
+}
+function rules(){
+  const s=S.settings;
+  const f=(k,l,step=1)=>`<label class="f">${l}<input type="number" id="s-${k}" data-set="${k}" value="${s[k]}" min="0" step="${step}"></label>`;
+  return `<section class="card"><h2>Scoring</h2>
+    <div class="grid">${f('viewsPerPoint','Views per 1 point')}${f('topBonus','Bonus for #1 creator of the week')}${f('growthBonus','Growth bonus')}${f('growthPct','Growth threshold (% over last week)')}${f('captainMult','Captain multiplier',.1)}</div>
+    <p class="muted" style="margin:12px 0 0">A creator earns views ÷ ${fmt(s.viewsPerPoint)} points, plus ${s.topBonus} for the week's most-viewed creator, plus ${s.growthBonus} for beating last week by ${s.growthPct}% or more. Your captain's total is multiplied by ${s.captainMult}.</p></section>
+  <section class="card"><h2>Teams</h2><div class="grid">${S.managers.map(m=>`<label class="f">Team name<input data-mname="${m.id}" id="mn-${m.id}" value="${esc(m.name)}"></label>`).join('')}</div>
+    <p class="muted" style="margin:12px 0 0">Roster size is ${s.roster??s.rosterSize} creators per team. Changing teams after the draft starts is not supported; restart the draft first.</p></section>
+  <section class="card"><h2>League data</h2>
+    <p class="muted">Data lives in this browser. Copy the export to back it up or move it, and paste it back to restore.</p>
+    <textarea id="data" aria-label="League data">${esc(JSON.stringify(S))}</textarea>
+    <div class="row" style="margin-top:8px"><button class="b" data-act="copy">Copy</button><button class="b" data-act="load">Load pasted data</button><button class="b" data-act="sample">Reset to sample league</button><span class="muted" id="datamsg"></span></div></section>`;
+}
+const VIEWS={standings,draft,rosters,weeks,rules};
+function render(keepFocus){
+  const a=document.activeElement, id=a&&a.id, pos=a&&a.selectionStart;
+  renderTabs(); $('#view').innerHTML=VIEWS[tab]();
+  if(keepFocus&&id){const e=document.getElementById(id); if(e){e.focus(); try{e.setSelectionRange(pos,pos)}catch(_){}}}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-act]'); if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;history.replaceState(null,'','#'+tab);render();return}
+  const act=t.dataset.act;
+  if(act==='pick'&&S.picks.length<totalPicks(S)){
+    const m=teamForPick(S,S.picks.length); S.picks.push(t.dataset.id);
+    if(!S.captains[m.id]||!rosterOf(S,m.id).includes(S.captains[m.id]))S.captains[m.id]=t.dataset.id;
+  }
+  if(act==='undo')S.picks.pop();
+  if(act==='reset-draft'){S.picks=[];S.captains={}}
+  if(act==='cap')S.captains[t.dataset.m]=t.dataset.id;
+  if(act==='addweek'){S.weeks.push({views:{}});weekIdx=S.weeks.length-1}
+  if(act==='delweek'&&S.weeks.length){S.weeks.splice(weekIdx,1);weekIdx=Math.max(0,weekIdx-1)}
+  if(act==='import'){
+    let n=0,miss=[];
+    $('#paste').value.split('\n').forEach(l=>{const m=l.match(/^(.*?)[,\t]\s*([\d,._ ]+)\s*$/);if(!m)return;
+      const c=S.creators.find(c=>c.name.toLowerCase()===m[1].trim().toLowerCase());
+      if(c){S.weeks[weekIdx].views[c.id]=parseInt(m[2].replace(/\D/g,''),10)||0;n++}else miss.push(m[1].trim())});
+    save();render();const el=$('#impmsg');if(el)el.textContent=`Imported ${n}.`+(miss.length?` Not found: ${miss.join(', ')}.`:'');return;
+  }
+  if(act==='copy'){navigator.clipboard?.writeText($('#data').value).then(()=>$('#datamsg').textContent='Copied.',()=>{$('#data').select();$('#datamsg').textContent='Press Ctrl+C to copy.'});return}
+  if(act==='load'){try{const d=JSON.parse($('#data').value);if(!d.managers||!d.creators||!d.weeks)throw 0;S=d;save();render()}catch(_){$('#datamsg').textContent='That data is not a valid league export.'}return}
+  if(act==='sample'){S=seed()}
+  save();render();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.view!==undefined){S.weeks[weekIdx].views[t.dataset.view]=Math.max(0,parseInt(t.value,10)||0);save();
+    const rowCells=t.closest('tr').children;const x=weekScores(weekIdx)[t.dataset.view];rowCells[4].innerHTML='<b>'+pts(x.total)+'</b>';}
+  if(t.dataset.set){S.settings[t.dataset.set]=Math.max(0,parseFloat(t.value)||0);save()}
+  if(t.dataset.mname){S.managers.find(m=>m.id===t.dataset.mname).name=t.value;save()}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='wsel'){weekIdx=+e.target.value;render()}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id==='addc'){e.preventDefault();const v=$('#newc').value.trim();
+    if(v&&!S.creators.some(c=>c.name.toLowerCase()===v.toLowerCase())){S.creators.push({id:'c'+uid(),name:v});save();render()}}
+});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS[h]){tab=h;render()}});
+
+/* ---------- boot ---------- */
+function start(d){
+  let saved=null; try{saved=JSON.parse(localStorage.getItem(KEY))}catch(_){}
+  S=d.S||saved||seed();
+  if(d.tab)tab=d.tab; if(d.weekIdx!==undefined)weekIdx=d.weekIdx;
+  const h=location.hash.slice(1); if(VIEWS[h])tab=h;
+  render();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
