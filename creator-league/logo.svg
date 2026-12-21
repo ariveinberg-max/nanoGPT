@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" width="240" height="264">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a047"/><stop offset="1" stop-color="#075a26"/></linearGradient></defs>
+  <path d="M60 4 112 22v42c0 32-22 54-52 64C30 118 8 96 8 64V22z" fill="url(#g)" stroke="#52d660" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M60 12 104 27v37c0 27-18 46-44 55C34 110 16 91 16 64V27z" fill="none" stroke="#ffffff" stroke-opacity=".25" stroke-width="2"/>
+  <rect x="30" y="72" width="16" height="26" rx="3" fill="#fff" fill-opacity=".9"/>
+  <rect x="52" y="55" width="16" height="43" rx="3" fill="#fff"/>
+  <rect x="74" y="36" width="16" height="62" rx="3" fill="#fff"/>
+  <path d="m82 12 2.600 5.300 5.800.8-4.200 4.100 1 5.800L82 25.300l-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z" fill="#ffd24a"/>
+  <text x="60" y="116" text-anchor="middle" font-family="'Barlow Condensed','Arial Narrow',Arial,sans-serif" font-weight="800" font-size="17" letter-spacing="2" fill="#fff">CFL</text>
+</svg>
