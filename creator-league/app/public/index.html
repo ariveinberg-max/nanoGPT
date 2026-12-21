@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creator League</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1113;--card:#1a1c20;--row:#22252a;--line:#343840;--ink:#f4f5f7;--muted:#a3a9b3;--accent:#52d660;--link:#6ea2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:#000;padding:16px 18px;display:flex;align-items:center;gap:12px}
+header h1{margin:0;font:800 26px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;flex:1}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--accent);padding:18px;margin-bottom:14px}
+h2{margin:0 0 12px;font:800 20px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.08em}
+label{display:block;margin:10px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+input[type=text],input[type=email],input[type=password]{width:100%;background:var(--row);color:var(--ink);border:1px solid var(--line);padding:11px 12px;font:inherit;border-radius:2px}
+button{font:700 15px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;background:var(--row);color:var(--ink);border:1px solid var(--line);padding:11px 16px;cursor:pointer;border-radius:2px}
+button.p{background:var(--link);border-color:var(--link);color:#0b1020}button.full{width:100%;margin-top:14px}
+button:disabled{opacity:.5}.muted{color:var(--muted);font-size:14px}.err{color:#ff6b6b;min-height:20px;margin:10px 0 0;font-size:14px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0;font-weight:500}.chk input{margin-top:3px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}.tabs button.on{background:#26324a;border-color:var(--link)}
+.lg{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.lg:first-of-type{border-top:0}
+.lg b{font:700 18px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.05em}.lg a{color:inherit;text-decoration:none;flex:1}
+.code{font:800 14px 'Barlow Condensed',sans-serif;letter-spacing:.15em;background:var(--row);padding:3px 8px}
+.row{display:flex;gap:8px}.row input{flex:1}.hide{display:none}
+</style></head><body>
+<header><h1>Creator League</h1><button id="out" class="hide">Log out</button></header>
+<main>
+<section id="auth" class="card hide">
+  <p class="muted" id="joinnote" style="margin-top:0"></p>
+  <div class="tabs"><button id="tsign" class="on">Sign up</button><button id="tlog">Log in</button></div>
+  <form id="f" autocomplete="on">
+    <div id="namewrap"><label for="name">Display name</label><input id="name" type="text" maxlength="40" autocomplete="nickname"></div>
+    <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+    <label for="pw">Password</label><input id="pw" type="password" minlength="8" autocomplete="current-password" required>
+    <label class="chk" id="adultwrap"><input type="checkbox" id="adult"> <span>I am 18 or older and I am okay with adult-themed content.</span></label>
+    <p class="err" id="err"></p>
+    <button class="p full" id="go">Create account</button>
+  </form>
+  <p class="muted" style="margin-bottom:0">Fantasy league for creators, scored on weekly views. Play with friends in your own private league.</p>
+</section>
+<div id="dash" class="hide">
+  <section class="card"><h2>My leagues</h2><div id="list"><p class="muted">Loading…</p></div></section>
+  <section class="card"><h2>Join a league</h2><label for="code">League code</label>
+    <div class="row"><input id="code" type="text" maxlength="8" placeholder="ABC123" style="text-transform:uppercase"><button class="p" id="join">Join</button></div></section>
+  <section class="card"><h2>Create a league</h2><label for="lname">League name</label>
+    <div class="row"><input id="lname" type="text" maxlength="40" placeholder="My 2027 League"><button class="p" id="mk">Create</button></div>
+    <p class="muted" style="margin-bottom:0">You become the commissioner and get a code to send to friends.</p></section>
+  <p class="err" id="derr"></p>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s),params=new URLSearchParams(location.search);
+const api=async(u,m='GET',b)=>{const r=await fetch(u,{method:m,credentials:'same-origin',headers:{'content-type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Error '+r.status),{status:r.status});return j};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mode='sign';
+function setMode(m){mode=m;$('#tsign').classList.toggle('on',m==='sign');$('#tlog').classList.toggle('on',m==='log');
+  $('#namewrap').classList.toggle('hide',m!=='sign');$('#adultwrap').classList.toggle('hide',m!=='sign');
+  $('#go').textContent=m==='sign'?'Create account':'Log in';$('#pw').autocomplete=m==='sign'?'new-password':'current-password';$('#err').textContent=''}
+$('#tsign').onclick=()=>setMode('sign');$('#tlog').onclick=()=>setMode('log');
+$('#f').onsubmit=async e=>{e.preventDefault();$('#go').disabled=true;$('#err').textContent='';
+  try{
+    if(mode==='sign')await api('/api/signup','POST',{name:$('#name').value,email:$('#email').value,password:$('#pw').value,adult:$('#adult').checked});
+    else await api('/api/login','POST',{email:$('#email').value,password:$('#pw').value});
+    await start();
+  }catch(x){$('#err').textContent=x.message}$('#go').disabled=false};
+$('#out').onclick=async()=>{await api('/api/logout','POST',{});location.href='/'};
+async function doJoin(code){
+  const j=await api('/api/join','POST',{code});location.href='/league?l='+encodeURIComponent(j.league.id)}
+$('#join').onclick=async()=>{$('#derr').textContent='';try{await doJoin($('#code').value)}catch(x){$('#derr').textContent=x.message}};
+$('#mk').onclick=async()=>{$('#derr').textContent='';try{const j=await api('/api/leagues','POST',{name:$('#lname').value});location.href='/league?l='+encodeURIComponent(j.league.id)}catch(x){$('#derr').textContent=x.message}};
+async function dash(){
+  $('#auth').classList.add('hide');$('#dash').classList.remove('hide');$('#out').classList.remove('hide');
+  const {leagues}=await api('/api/leagues');
+  $('#list').innerHTML=leagues.length?leagues.map(l=>`<div class="lg"><a href="/league?l=${encodeURIComponent(l.id)}"><b>${esc(l.name)}</b><div class="muted">${l.members} member${l.members===1?'':'s'}${l.isOwner?' · you are the commissioner':''}</div></a>${l.code?`<span class="code" title="League code">${esc(l.code)}</span>`:''}</div>`).join(''):'<p class="muted">You are not in a league yet. Create one or join with a code below.</p>';
+}
+async function start(){
+  let me=null;try{me=(await api('/api/me')).user}catch(_){}
+  if(!me){const jc=params.get('join');$('#joinnote').textContent=jc?`You were invited to join a league (code ${jc.toUpperCase().slice(0,8)}). Create a free account or log in to continue.`:'';$('#auth').classList.remove('hide');$('#dash').classList.add('hide');$('#out').classList.add('hide');return}
+  const jc=params.get('join');
+  if(jc){try{history.replaceState(null,'','/');await doJoin(jc);return}catch(x){await dash();$('#derr').textContent=x.message;return}}
+  const next=params.get('next');if(next&&next.startsWith('/league')){location.href=next;return}
+  await dash();
+}
+setMode('sign');start();
+</script></body></html>
