@@ -203,9 +203,9 @@ main>section.card,main>.card{margin:14px 14px 0}
 <script>
 const COLORS=['#1d4ed8','#c2410c','#7e22ce','#0f766e','#be123c','#4d7c0f','#a16207','#0369a1'];
 const TABS=[['roster','Roster'],['matchup','Matchup'],['players','Players'],['league','League']];
-const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90};
+const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90,lifetime:0};
 let S=null, tab='matchup', wk=0, me=null, swap=null, armReset=false, stale=false, stalled=false, fatal=null;
-let wkTouched=false, autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
+let wantWk=null, wkTouched=false, autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
 const D={clock:null,cfg:null,teams:[],creators:[],weeks:[],picks:[]}, loaded={};
 const KEYS=['cfg','teams','creators','weeks','picks'];
 
@@ -265,16 +265,25 @@ function assemble(){
   S={settings:{...DEF,...D.cfg.settings},
     managers:[...D.teams].sort((a,b)=>a.idx-b.idx),
     creators:[...D.creators].sort((a,b)=>a.name.localeCompare(b.name)),
-    weeks:[...D.weeks].sort((a,b)=>a.i-b.i).map(w=>({id:w.id,views:w.views||{}})),
+    weeks:[...D.weeks].sort((a,b)=>a.i-b.i).map(w=>({id:w.id,views:w.views||{},totals:w.totals||{}})),
     rosters:{},picks:[...D.picks].sort((a,b)=>a.k-b.k)};
   S.managers.forEach(m=>S.rosters[m.id]=m.roster||[]);
+  deriveViews();
+}
+/* Lifetime mode: weekly views = this week's running total minus the last total we saw for that creator. A first sighting is a baseline and scores 0. */
+function deriveViews(){
+  if(!S.settings.lifetime)return;
+  const last={};
+  S.weeks.forEach(w=>{const v={};
+    Object.entries(w.totals).forEach(([cid,t])=>{t=+t||0;v[cid]=cid in last?Math.max(0,t-last[cid]):0;last[cid]=t});
+    w.views=v});
 }
 const ready=()=>KEYS.every(k=>loaded[k]);
 const typing=()=>{const a=document.activeElement;return a&&$('#view')?.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)};
 function changed(){
   assemble();
   if(S&&ready()&&!landed){landed=true;if(S.picks.length<S.managers.length*S.settings.rosterSize){tab='league';sub='draft'}else{const lw=S.weeks.map((_,i)=>i).filter(played).pop();if(lw!==undefined)wk=lw}}
-  if(S){if(!me||!mgr(me))me=myTeam()?.id||S.managers[0]?.id; if(!wkTouched){const lw=S.weeks.map((_,i)=>i).filter(played).pop();if(lw!==undefined)wk=lw}; wk=Math.min(wk,Math.max(0,S.weeks.length-1))}
+  if(S){if(!me||!mgr(me))me=myTeam()?.id||S.managers[0]?.id; if(!wkTouched){const lw=S.weeks.map((_,i)=>i).filter(played).pop();if(lw!==undefined)wk=lw}; if(wantWk!==null&&wantWk<S.weeks.length){wk=wantWk;wantWk=null}; wk=Math.min(wk,Math.max(0,S.weeks.length-1))}
   if(typing()){stale=true;return}
   render();
 }
@@ -493,19 +502,21 @@ function players(){
 function weeks(){
   const can=canViews();
   if(!S.weeks.length)return `<section class="card"><h2>Weekly views<\/h2><p class="muted">No weeks yet.<\/p>${can?'<button class="b p" data-act="addweek">Start week 1<\/button>':''}<\/section>`;
+  const LT=!!S.settings.lifetime;
   const sc=weekScores(wk),rows=[...S.creators].sort((a,b)=>sc[b.id].total-sc[a.id].total);
   return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Weekly views<\/h2>
     <span class="row"><select id="wsel" aria-label="Week">${S.weeks.map((_,i)=>`<option value="${i}" ${i===wk?'selected':''}>Week ${i+1}<\/option>`).join('')}<\/select>
     ${can?'<button class="b" data-act="addweek">Add week<\/button>':''}${isCommish?'<button class="b" data-act="delweek">Delete week<\/button>':''}<\/span><\/div>
-    <p class="muted">${can?'Enter each creator\'s total views for the week from the platform\'s public counter or analytics. Press Enter or tab out to save; everyone sees the update.':'Only the commissioner enters views.'+' You can see the numbers below.'}<\/p>
-    <div class="scroll"><table><thead><tr><th class="l">Creator<\/th><th class="l">Owner<\/th><th>Views<\/th><th>vs last wk<\/th><th>Points<\/th><\/tr><\/thead>
+    <p class="muted">${can?(LT?'Type each creator\'s current <b>lifetime total</b> as the site shows it. The app subtracts last week\'s total to get this week\'s views. Press Enter or tab out to save.':'Enter each creator\'s total views for the week from the platform\'s public counter or analytics. Press Enter or tab out to save; everyone sees the update.'):'Only the commissioner enters views.'+' You can see the numbers below.'}<\/p>
+    ${LT&&!S.weeks.slice(0,wk).some(w=>Object.keys(w.totals).length)?'<p class="muted" style="color:var(--hot)">This is the first week with totals, so it sets the baseline. Scoring starts next week.<\/p>':''}
+    <div class="scroll"><table><thead><tr><th class="l">Creator<\/th><th class="l">Owner<\/th><th>${LT?'Lifetime total':'Views'}<\/th>${LT?'<th>This week<\/th>':''}<th>vs last wk<\/th><th>Points<\/th><\/tr><\/thead>
     <tbody>${rows.map(c=>{const x=sc[c.id],o=ownerOf(c.id),d=x.prev?Math.round((x.views/x.prev-1)*100):null,i=o?S.rosters[o.id].indexOf(c.id):-1;
       return `<tr><td class="l"><b>${esc(c.name)}<\/b>${x.top?' <span class="tag h">Top<\/span>':''}${x.grew?' <span class="tag g">Up<\/span>':''}<\/td>
       <td class="l">${o?`<span class="tm">${badge(o)}${esc(o.name)}${i>=nStart()?' <span class="tag">BN<\/span>':''}<\/span>`:'<span class="tag fa">Free agent<\/span>'}<\/td>
-      <td><input type="number" min="0" step="1" id="v-${esc(c.id)}" data-view="${esc(c.id)}" value="${x.views}" aria-label="${esc(c.name)} views" ${can?'':'disabled'}><\/td>
-      <td>${d===null?'–':(d>0?'+':'')+d+'%'}<\/td><td><b>${pts(x.total)}<\/b><\/td><\/tr>`}).join('')}<\/tbody><\/table><\/div><\/section>
-  ${can?`<section class="card"><h2>Paste import<\/h2><p class="muted">One creator per line as <code>name, views<\/code>. Fills the selected week.<\/p>
-    <textarea id="paste" placeholder="Velvet Marlowe, 1250000"><\/textarea><div class="row" style="margin-top:8px"><button class="b p" data-act="import">Import views<\/button><span class="muted" id="impmsg"><\/span><\/div><\/section>`:''}`;
+      <td><input type="number" min="0" step="1" id="v-${esc(c.id)}" data-view="${esc(c.id)}" value="${LT?(S.weeks[wk].totals[c.id]??''):x.views}" aria-label="${esc(c.name)} ${LT?'lifetime total':'views'}" ${can?'':'disabled'}><\/td>
+      ${LT?`<td class="cw">${fmt(x.views)}<\/td>`:''}<td class="cd">${d===null?'–':(d>0?'+':'')+d+'%'}<\/td><td class="cp"><b>${pts(x.total)}<\/b><\/td><\/tr>`}).join('')}<\/tbody><\/table><\/div><\/section>
+  ${can?`<section class="card"><h2>Paste import<\/h2><p class="muted">One creator per line as <code>name, ${LT?'lifetime total':'views'}<\/code>. Fills the selected week.<\/p>
+    <textarea id="paste" placeholder="Velvet Marlowe, 1250000"><\/textarea><div class="row" style="margin-top:8px"><button class="b p" data-act="import">Import ${LT?'totals':'views'}<\/button><span class="muted" id="impmsg"><\/span><\/div><\/section>`:''}`;
 }
 function settings(){
   const s=S.settings,locked=S.picks.length>0,c=isCommish;
@@ -520,6 +531,7 @@ function settings(){
   <section class="card"><h2>Scoring<\/h2><div class="grid">${f('viewsPerPoint','Views per 1 point')}${f('topBonus','Bonus: #1 creator of the week')}${f('growthBonus','Bonus: growth')}${f('growthPct','Growth threshold (% over last week)')}<\/div>
     <p class="muted" style="margin:12px 0 0">Each creator scores views ÷ ${fmt(s.viewsPerPoint)}, plus ${s.topBonus} for the week's most-viewed creator, plus ${s.growthBonus} for beating last week by ${s.growthPct}%+. A team's score is the sum of its starters.<\/p><\/section>
   <section class="card"><h2>League rules<\/h2><div class="grid">${f('pickSeconds','Draft pick timer (seconds, 0 = off)')}${f('rosterSize','Roster size',1,locked)}${f('starters','Starters per team')}${f('playoffTeams','Playoff teams')}
+    <label class="f">How views are entered<select id="s-lifetime" data-set="lifetime" ${c&&!S.weeks.some(w=>Object.keys(w.totals).length||Object.keys(D.weeks.find(d=>d.id===w.id)?.views||{}).length)?'':'disabled'}><option value="0" ${s.lifetime?'':'selected'}>Weekly views<\/option><option value="1" ${s.lifetime?'selected':''}>Lifetime totals<\/option><\/select><\/label>
     <label class="f">Who enters weekly views<select id="s-openViews" data-set="openViews" ${c?'':'disabled'}><option value="0" ${s.openViews?'':'selected'}>Commissioner only<\/option><option value="1" ${s.openViews?'selected':''}>Any manager<\/option><\/select><\/label><\/div>
     <p class="muted" style="margin:12px 0 0">${c?'You are the commissioner.':'Only the commissioner changes these.'} Roster size locks once the draft starts.<\/p><\/section>
   ${c?`<section class="card"><h2>Commissioner tools<\/h2><div class="row"><button class="b" data-act="copy">Copy league export<\/button>
@@ -547,6 +559,7 @@ const VIEWS={roster,matchup,players,league};
 function render(){
   const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;
   stale=false;
+  if(S&&wk>=S.weeks.length)wk=Math.max(0,S.weeks.length-1);
   $('#tabs').innerHTML=S?TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}</button>`).join(''):'';
   const role=isCommish?'Commissioner':S&&myTeam()?'Manager':canWrite?'Spectator':'View only';
   $('#rolechip').textContent=S?role:'';
@@ -629,14 +642,14 @@ document.addEventListener('click',async e=>{
     $('#bulk').value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(nm=>{if(!have.has(nm.toLowerCase())){have.add(nm.toLowerCase());add.push(nm)}});
     await batch(add.map(nm=>()=>db.doc('creators/c'+uid()).set({name:nm})));
     $('#bulk').value='';const el=$('#bulkmsg');if(el)el.textContent=`Added ${add.length}.`;return}
-  if(act==='addweek'&&canViews()){const i=S.weeks.length;await guard(db.doc('weeks/w'+String(i+1).padStart(3,'0')+uid().slice(0,2)).set({i,views:{}}));wk=i;render();return}
+  if(act==='addweek'&&canViews()){const i=S.weeks.length;wantWk=i;wkTouched=true;await guard(db.doc('weeks/w'+String(i+1).padStart(3,'0')+uid().slice(0,2)).set({i,views:{}}));if(S.weeks.length>i){wk=i;wantWk=null}render();return}
   if(act==='delweek'&&isCommish&&S.weeks.length){await guard(db.doc('weeks/'+S.weeks[wk].id).delete());wk=Math.max(0,wk-1);render();return}
   if(act==='import'&&canViews()){
     const upd={};let n=0,miss=[];
     $('#paste').value.split('\n').forEach(l=>{const m=l.match(/^(.*?)[,\t]\s*([\d,._ ]+)\s*$/);if(!m)return;
       const c=S.creators.find(c=>c.name.toLowerCase()===m[1].trim().toLowerCase());
       if(c){upd[c.id]=parseInt(m[2].replace(/\D/g,''),10)||0;n++}else miss.push(m[1].trim())});
-    if(n)await guard(db.doc('weeks/'+S.weeks[wk].id).update({views:upd}));
+    if(n)await guard(db.doc('weeks/'+S.weeks[wk].id).update(S.settings.lifetime?{totals:upd}:{views:upd}));
     const el=$('#impmsg');if(el)el.textContent=`Imported ${n}.`+(miss.length?` Not found: ${miss.join(', ')}.`:'');return}
   if(act==='claim'&&myId){
     if(!await lease('claim'))return;
@@ -655,8 +668,11 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.view!==undefined&&S){
-    S.weeks[wk].views[t.dataset.view]=Math.max(0,parseInt(t.value,10)||0);
-    t.closest('tr').children[4].innerHTML='<b>'+pts(weekScores(wk)[t.dataset.view].total)+'<\/b>';
+    const v=Math.max(0,parseInt(t.value,10)||0);
+    if(S.settings.lifetime){S.weeks[wk].totals[t.dataset.view]=v;deriveViews()}else S.weeks[wk].views[t.dataset.view]=v;
+    const x=weekScores(wk)[t.dataset.view],tr=t.closest('tr');
+    tr.querySelector('.cp').innerHTML='<b>'+pts(x.total)+'<\/b>';
+    const cw=tr.querySelector('.cw');if(cw)cw.textContent=fmt(x.views);
   }
 });
 document.addEventListener('change',async e=>{
@@ -665,7 +681,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='mesel'||t.id==='mesel2'){me=t.value;swap=null;muSel=null;render();return}
   if(t.dataset.view!==undefined&&canViews()){
     const v=Math.max(0,parseInt(t.value,10)||0);
-    await guard(db.doc('weeks/'+S.weeks[wk].id).update({views:{[t.dataset.view]:v}}));return}
+    await guard(db.doc('weeks/'+S.weeks[wk].id).update(S.settings.lifetime?{totals:{[t.dataset.view]:v}}:{views:{[t.dataset.view]:v}}));return}
   if(t.dataset.set&&isCommish){
     const v=Math.max(0,parseFloat(t.value)||0);
     await guard(db.doc('league/cfg').update({settings:{[t.dataset.set]:v}}));return}
