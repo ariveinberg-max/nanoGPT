@@ -10,18 +10,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* layout: dark scoreboard bar on top, light grey app canvas, white cards; team colors carry identity */
-  --bar:#0c1b33; --ink:#0c1b33; --paper:#e9edf2; --card:#ffffff; --line:#d5dbe4; --muted:#5f6c82;
-  --accent:#0a7d3b; --hot:#d9480f; --gold:#b7791f; --win:#0a7d3b; --loss:#c92a2a;
+  /* layout: black app bar with team switcher, four tabs, dark rows with a scoreboard on top; single dark theme by design */
+  --bar:#000; --ink:#f4f5f7; --paper:#17191c; --card:#232529; --row:#2a2d32; --line:#383b41; --muted:#9ba1ab;
+  --accent:#52d660; --link:#6ea2ff; --hot:#ff9f43; --gold:#e5b04a; --win:#52d660; --loss:#ff5d5d;
   --display:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif;
-  color-scheme:light;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bar:#060d1a; --ink:#e8ecf4; --paper:#0f1623; --card:#172033; --line:#2a3550; --muted:#94a1ba;
-  --accent:#3ecf7a; --hot:#ff8a4c; --gold:#e5b04a; --win:#3ecf7a; --loss:#ff6b6b; color-scheme:dark;}}
-:root[data-theme="dark"]{
-  --bar:#060d1a; --ink:#e8ecf4; --paper:#0f1623; --card:#172033; --line:#2a3550; --muted:#94a1ba;
-  --accent:#3ecf7a; --hot:#ff8a4c; --gold:#e5b04a; --win:#3ecf7a; --loss:#ff6b6b; color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--paper);color:var(--ink);font:16px/1.4 var(--body)}
@@ -75,7 +69,7 @@ tr.cut td{border-bottom:2px dashed var(--accent)}
 .up{color:var(--win)}.dn{color:var(--loss)}
 button.b,select,input,textarea{font:500 15px var(--body);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
 button.b{cursor:pointer;font-weight:700}
-button.b.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.b.p{background:var(--accent);border-color:var(--accent);color:#06210f}
 button.b.s{padding:3px 9px;font-size:13px}
 button.b.sel{outline:2px solid var(--hot)}
 button.b:disabled{opacity:.4;cursor:default}
@@ -104,23 +98,114 @@ textarea{width:100%;min-height:100px;font:13px/1.4 ui-monospace,Menlo,monospace}
 .wkh{font:800 16px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
 .res{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:5px;font:800 13px var(--display);color:#fff;background:var(--muted)}
 .res.W{background:var(--win)}.res.L{background:var(--loss)}
+
+/* ---- app shell ---- */
+.top{background:#000;color:#fff;position:sticky;top:0;z-index:5}
+.hdr{max-width:760px;margin:0 auto;padding:12px 16px 0;display:flex;align-items:center;gap:12px}
+.shield{width:36px;height:40px;flex:none}
+.tsel{position:relative;display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.tsel span.t{font:700 26px/1.1 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tsel svg{flex:none}
+.tsel select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:16px}
+.hdr .chip{font:700 12px var(--body);letter-spacing:.06em;text-transform:uppercase;background:#2a2d32;border:0;border-radius:99px;padding:6px 10px;color:#cfd3da;margin:0}
+.hdr .chip:empty{display:none}
+nav.tabs{max-width:760px;margin:6px auto 0;display:flex;padding:0 8px}
+nav.tabs button{flex:1;font:600 17px var(--body);letter-spacing:.03em;text-transform:uppercase;background:none;border:0;border-bottom:4px solid transparent;color:#a5abb5;padding:14px 6px 12px;cursor:pointer}
+nav.tabs button[aria-selected="true"]{color:#fff;border-color:var(--accent)}
+main{max-width:760px;padding:0 0 56px;gap:0}
+main>section.card,main>.card{margin:14px 14px 0}
+.card{border-radius:10px}
+.pills{display:flex;gap:10px;overflow-x:auto;padding:14px 14px 12px;background:#202226;border-bottom:1px solid #000}
+.pill{flex:none;display:flex;align-items:center;gap:8px;background:#000;color:#fff;border:2px solid transparent;border-radius:99px;padding:8px 16px;font:600 16px var(--body);cursor:pointer;white-space:nowrap}
+.pill.on{border-color:#fff}
+.pill .badge{width:28px;height:28px;font-size:11px}
+.vsep{flex:none;width:1px;background:#3a3d42;margin:2px 0}
+.wkrow{display:flex;justify-content:flex-end;padding:10px 14px 0}
+.wkrow label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px;font-weight:600}
+.seg{display:flex;gap:4px;background:#3a3d42;border-radius:99px;padding:4px;margin:14px 14px 0;overflow-x:auto}
+.seg button{flex:1;white-space:nowrap;background:none;border:0;color:#d8dce2;font:600 16px var(--body);padding:9px 16px;border-radius:99px;cursor:pointer}
+.seg button[aria-selected="true"]{background:#111;color:#fff}
+/* ---- matchup scoreboard ---- */
+.sc{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:18px 14px 0;background:#202226}
+.sc-side{display:flex;align-items:center;gap:10px;min-width:0}
+.sc-side.r{flex-direction:row-reverse;text-align:right}
+.badge.xl{width:64px;height:64px;font-size:24px;border:3px solid rgba(255,255,255,.85)}
+.big{font:800 52px/1 var(--body);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pj{color:var(--muted);font:500 17px var(--body);font-variant-numeric:tabular-nums}
+.pj .up{color:var(--win)}.pj .dn{color:var(--loss)}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 14px 12px;background:#202226}
+.names b{display:block;font:600 21px/1.2 var(--body);overflow-wrap:anywhere}
+.names small{color:var(--muted);font-size:15px}
+.names .r{text-align:right}
+.names .L{color:var(--loss)}.names .W{color:var(--win)}
+.wp{display:grid;grid-template-columns:auto 1fr auto 1fr auto;gap:10px;align-items:center;padding:0 14px 16px;background:#202226;font:500 16px var(--body)}
+.trk{height:8px;background:#3a3d42;border-radius:4px;overflow:hidden;display:flex}
+.trk.r{justify-content:flex-end}
+.trk i{display:block;height:100%;border-radius:4px}
+.wpb{background:#5b8cff;color:#fff;font:600 18px var(--body);border-radius:99px;padding:8px 22px}
+.moments{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px;background:#2d3036;border-radius:10px;padding:14px 16px;clip-path:none}
+.moments b{font:700 20px var(--body)}
+.mm{background:#4a4e55;border-radius:99px;padding:8px 14px;font:700 15px var(--body);text-transform:uppercase;letter-spacing:.02em;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr{display:grid;grid-template-columns:1fr 54px 1fr;border-top:2px solid #111}
+.ps{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--row);padding:12px 14px;min-width:0}
+.ps.r .pi{text-align:right}
+.pi{min-width:0}
+.pi b{display:block;font:600 19px/1.15 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.pi small{display:block;color:var(--muted);font-size:14px;line-height:1.3}
+.pi small.d.up{color:var(--win)}.pi small.d.dn{color:var(--loss)}
+.pt{text-align:right;flex:none}
+.ps.r .pt{text-align:left}
+.pt b{display:block;font:700 26px/1.1 var(--body);font-variant-numeric:tabular-nums}
+.pt small{color:var(--muted);font:500 16px var(--body);font-variant-numeric:tabular-nums}
+.ps.l{border-right:1px solid #111}.ps.r{border-left:1px solid #111}
+.slot-c{display:grid;place-items:center;background:#1b1d20;font:700 20px var(--body);color:#c7ccd4}
+.pr.bn .ps,.pr.bn .slot-c{opacity:.65}
+/* ---- standings ---- */
+.stbl{margin:14px 0 0}
+.sth,.str{display:grid;grid-template-columns:48px 44px 1fr 74px 62px 38px;gap:8px;align-items:center;padding:0 14px}
+.sth{height:46px;background:#17191c;border-bottom:1px solid #3a3d42;font:700 17px var(--body);text-transform:uppercase;color:#e3e6eb}
+.sth span:nth-child(n+4),.str>span:nth-child(n+4){text-align:center}
+.str{min-height:76px;background:var(--row);border-bottom:1px solid #111}
+.str.me{background:#2a3038}
+.str .rk{color:#c0c5cd;font:500 20px var(--body);text-align:right}
+.str.po .rk{color:var(--win)}
+.str .tn{min-width:0}
+.str .tn a{display:block;color:var(--link);font:600 21px/1.2 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.str .tn small{color:#c0c5cd;font-size:16px}
+.str>span:nth-child(n+4){font:500 20px var(--body);font-variant-numeric:tabular-nums}
+.sbg{display:block;width:calc(100% - 28px);margin:12px 14px 0;text-align:left;background:var(--row);border:0;border-radius:10px;padding:6px 0;color:inherit;font:inherit;cursor:pointer}
+.sbt{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:8px 14px}
+.sbt small{display:block;color:var(--muted);font-size:14px}
+.sbt b{font:600 18px var(--body)}
+.sbs{font:700 26px var(--body);font-variant-numeric:tabular-nums;color:#c7ccd4}
+.sbt.win .sbs,.sbt.win b{color:#fff}.sbt.win .sbs{color:var(--win)}
+.sbt:not(.win) b{font-weight:500;color:#c7ccd4}
+.seed{display:grid;grid-template-columns:44px 40px 1fr auto;gap:12px;align-items:center;padding:12px 14px;background:var(--row);border-bottom:1px solid #111}
+.seed .rk{font:700 22px var(--body);color:var(--win);text-align:center}
+.bracket{display:grid;gap:10px;padding:14px}
+.bk{background:var(--row);border-radius:10px;padding:10px 14px}
+@media (max-width:480px){.big{font-size:42px}.badge.xl{width:52px;height:52px;font-size:20px}.names b{font-size:18px}.pi b{font-size:17px}.pt b{font-size:22px}.sth,.str{grid-template-columns:34px 40px 1fr 62px 54px 28px;gap:6px;padding:0 10px}.tsel span.t{font-size:22px}}
 </style>
 </head>
 <body>
-<div class="top"><div class="in">
-  <div class="brand"><div class="logo">CL</div><h1>Creator Fantasy League</h1><span class="chip" id="rolechip" style="margin-left:auto"></span><span class="chip" id="wkchip" style="margin-left:0"></span></div>
-  <nav id="tabs" role="tablist"></nav>
-</div></div>
-
-
+<div class="top">
+  <div class="hdr">
+    <svg class="shield" viewBox="0 0 36 40" aria-hidden="true"><path d="M18 2 33 7v13c0 9-6.5 15.5-15 18C9.5 35.500 3 29 3 20V7z" fill="#0b6b2e" stroke="#52d660" stroke-width="2.500"/><text x="18" y="25" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="15" fill="#fff">CL</text></svg>
+    <label class="tsel" id="tsel"><span class="t" id="tname">Creator Fantasy League</span>
+      <svg width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><path d="M1 1l7 7 7-7" fill="none" stroke="#fff" stroke-width="2.500"/></svg>
+      <select id="mesel" aria-label="Switch team"></select></label>
+    <span class="chip" id="rolechip"></span><span class="chip" id="wkchip"></span>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</div>
 <main id="view"></main>
 <div id="toast" role="status" hidden></div>
 <script>
 const COLORS=['#1d4ed8','#c2410c','#7e22ce','#0f766e','#be123c','#4d7c0f','#a16207','#0369a1'];
-const TABS=[['matchup','Matchup'],['standings','Standings'],['team','My team'],['draft','Draft'],['players','Players'],['weeks','Weekly views'],['settings','League']];
+const TABS=[['roster','Roster'],['matchup','Matchup'],['players','Players'],['league','League']];
 const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90};
 let S=null, tab='matchup', wk=0, me=null, swap=null, armReset=false, stale=false, stalled=false, fatal=null;
-let autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
+let wkTouched=false, autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
 const D={clock:null,cfg:null,teams:[],creators:[],weeks:[],picks:[]}, loaded={};
 const KEYS=['cfg','teams','creators','weeks','picks'];
 
@@ -188,7 +273,8 @@ const ready=()=>KEYS.every(k=>loaded[k]);
 const typing=()=>{const a=document.activeElement;return a&&$('#view')?.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)};
 function changed(){
   assemble();
-  if(S){if(!me||!mgr(me))me=myTeam()?.id||S.managers[0]?.id; wk=Math.min(wk,Math.max(0,S.weeks.length-1))}
+  if(S&&ready()&&!landed){landed=true;if(S.picks.length<S.managers.length*S.settings.rosterSize){tab='league';sub='draft'}else{const lw=S.weeks.map((_,i)=>i).filter(played).pop();if(lw!==undefined)wk=lw}}
+  if(S){if(!me||!mgr(me))me=myTeam()?.id||S.managers[0]?.id; if(!wkTouched){const lw=S.weeks.map((_,i)=>i).filter(played).pop();if(lw!==undefined)wk=lw}; wk=Math.min(wk,Math.max(0,S.weeks.length-1))}
   if(typing()){stale=true;return}
   render();
 }
@@ -259,34 +345,87 @@ function creatorStats(cid){
 }
 
 /* ---------- views ---------- */
+const SUBS=[['standings','Standings'],['scoreboard','Scoreboard'],['playoffs','Playoffs'],['draft','Draft'],['views','Weekly views'],['settings','Settings']];
+let sub='standings', muSel=null, landed=false;
+const CAL='<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2.5" y="4" width="17" height="15" rx="2" fill="none" stroke="#cfd3da" stroke-width="1.8"/><path d="M2.5 9h17M7 2.5v3M15 2.5v3" stroke="#cfd3da" stroke-width="1.8"/></svg>';
+const avgOf=cid=>creatorStats(cid).avg;
+const teamProj=mid=>starters(mid).reduce((a,c)=>a+avgOf(c),0);
+function winProb(sa,sb){const d=sa-sb,s=Math.max(1,(sa+sb)*0.035);return 1/(1+Math.exp(-d/s))}
+function streak(mid){
+  const hs=weekResults();let r='',n=0;
+  for(let i=hs.length-1;i>=0;i--){const g=hs[i].games.find(g=>g.a===mid||g.b===mid);if(!g||!g.a||!g.b)continue;
+    const mine=g.a===mid?g.sa:g.sb,opp=g.a===mid?g.sb:g.sa,x=mine>opp?'W':mine<opp?'L':'T';
+    if(!r)r=x;if(x!==r)break;n++}
+  return r?{t:r+n,r}:null;
+}
+const recFull=r=>`${r.w}-${r.l}-${r.t}`;
+const winPct=r=>{const g=r.w+r.l+r.t;if(!g)return '.000';const v=Math.round((r.w+r.t/2)/g*1000);return v>=1000?'1.000':'.'+String(v).padStart(3,'0')};
+function standingRows(){
+  const rec=records();
+  const rows=S.managers.map(m=>({m,r:rec[m.id]})).sort((a,b)=>(b.r.w+b.r.t/2)-(a.r.w+a.r.t/2)||b.r.pf-a.r.pf);
+  rows.forEach((x,i)=>{const p=rows[i-1];x.rank=p&&p.r.w===x.r.w&&p.r.l===x.r.l&&p.r.t===x.r.t?p.rank:i+1});
+  return rows;
+}
+const wkSelect=()=>S.weeks.length?`<div class="wkrow"><label>Week <select id="wsel">${S.weeks.map((_,i)=>`<option value="${i}" ${i===wk?'selected':''}>${i+1}${played(i)?'':' (not played)'}</option>`).join('')}</select></label></div>`:'';
+function curPair(pr){if(muSel!==null&&muSel<pr.length)return muSel;const i=pr.findIndex(p=>p.includes(me));return i<0?0:i}
+function pRow(ra,rb,i,sc,n){
+  const side=(r,right)=>{const c=r[i];if(!c||!sc[c])return `<div class="ps ${right?'r':'l'}"></div>`;
+    const x=sc[c],d=x.prev?Math.round((x.views/x.prev-1)*100):null;
+    const info=`<div class="pi"><b>${esc(cname(c))}</b><small>${fmt(x.views)} views</small>${d===null?'':`<small class="d ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}% vs last wk</small>`}</div>`;
+    const pt=`<div class="pt"><b>${x.views?pts(x.total):'-'}</b><small>${pts(avgOf(c))}</small></div>`;
+    return `<div class="ps ${right?'r':'l'}">${right?pt+info:info+pt}</div>`};
+  return `<div class="pr${i>=n?' bn':''}">${side(ra,false)}<div class="slot-c">${i<n?'S'+(i+1):'BN'}</div>${side(rb,true)}</div>`;
+}
 function matchup(){
-  if(!S.weeks.length)return `<section class="card"><h2>Matchup<\/h2><p class="muted">No weeks yet. Add one under Weekly views.<\/p><\/section>`;
-  const sc=weekScores(wk),pr=pairings(wk),done=played(wk),rec=records();
-  return `<div class="row" style="justify-content:space-between"><h2 style="margin:0">Week ${wk+1} scoreboard<\/h2>
-    <label class="f" style="grid-auto-flow:column;align-items:center;gap:8px">Week <select id="wsel">${S.weeks.map((_,i)=>`<option value="${i}" ${i===wk?'selected':''}>${i+1}${played(i)?'':' (not played)'}<\/option>`).join('')}<\/select><\/label><\/div>
-  ${pr.map(([a,b])=>{
-    if(!a||!b){const t=mgr(a||b);return `<section class="card"><div class="tm">${badge(t)}<b>${esc(t.name)}<\/b><span class="tag">Bye<\/span><\/div><\/section>`}
-    const A=mgr(a),B=mgr(b),sa=teamScore(a,wk,sc),sb=teamScore(b,wk,sc),n=nStart();
-    const ra=S.rosters[a],rb=S.rosters[b],tot=sa+sb||1,rows=[];
-    for(let i=0;i<Math.max(ra.length,rb.length);i++){
-      const cell=(r,i,right)=>{const c=r[i];return c&&sc[c]?`<div class="p${right?' r':''}"><span>${esc(cname(c))}${sc[c].top?' <span class="tag h">Top<\/span>':''}${sc[c].grew?' <span class="tag g">Up<\/span>':''}<\/span><b>${pts(sc[c].total)}<\/b><\/div>`:'<div><\/div>'};
-      rows.push(`<div class="slot${i>=n?' bn':''}">${cell(ra,i,false)}<span class="pos${i<n?' st':''}">${i<n?'S'+(i+1):'BN'}<\/span>${cell(rb,i,true)}<\/div>`)}
-    return `<section class="card mu"><div class="head">
-      <div class="side">${badge(A,1)}<div><b>${esc(A.name)}<\/b><span class="rec">${recStr(rec[a])} · ${esc(oname(A))}<\/span><\/div><\/div>
-      <div style="text-align:center"><span class="score ${done&&sa>sb?'w':''}">${pts(sa)}<\/span> <span class="vs">–<\/span> <span class="score ${done&&sb>sa?'w':''}">${pts(sb)}<\/span><\/div>
-      <div class="side r">${badge(B,1)}<div><b>${esc(B.name)}<\/b><span class="rec">${recStr(rec[b])} · ${esc(oname(B))}<\/span><\/div><\/div><\/div>
-      <div class="prob" title="Share of points"><i style="width:${sa/tot*100}%;background:${col(A.color)}"><\/i><i style="width:${sb/tot*100}%;background:${col(B.color)}"><\/i><\/div>
-      <div class="slots">${rows.join('')}<\/div><\/section>`}).join('')}`;
+  if(!S.weeks.length)return `<section class="card"><h2>Matchup</h2><p class="muted">No weeks yet. The commissioner adds them under League, Weekly views.</p></section>`;
+  const pr=pairings(wk),sel=curPair(pr),sc=weekScores(wk),rec=records(),done=played(wk);
+  const pills=`<div class="pills"><button class="pill" data-sub="scoreboard">${CAL} League Scores</button><span class="vsep"></span>${pr.map(([a,b],i)=>
+    a&&b?`<button class="pill ${i===sel?'on':''}" data-mu="${i}" aria-label="${esc(mgr(a).name)} vs ${esc(mgr(b).name)}">${badge(mgr(a))} vs ${badge(mgr(b))}</button>`:`<button class="pill ${i===sel?'on':''}" data-mu="${i}">BYE ${badge(mgr(a||b))}</button>`).join('')}</div>`;
+  const [a,b]=pr[sel]||[];
+  if(!a||!b){const t=mgr(a||b);return pills+wkSelect()+`<section class="card"><div class="tm">${badge(t,1)}<b>${esc(t.name)}</b><span class="tag">Bye week</span></div></section>`}
+  const A=mgr(a),B=mgr(b),sa=teamScore(a,wk,sc),sb=teamScore(b,wk,sc),pa=teamProj(a),pb=teamProj(b),n=nStart();
+  const p=done?winProb(sa,sb):winProb(pa,pb),pA=Math.round(p*100),pB=100-pA;
+  const arrow=(s,pj)=>done&&s>pj?'<span class="up">▲</span>':done&&s<pj?'<span class="dn">▼</span>':'';
+  const tn=(m,r)=>{const st=streak(m.id);return `${esc(oname(m))} • ${recFull(r)}${st?` <span class="${st.r}">(${st.t})</span>`:''}`};
+  const ra=S.rosters[a],rb=S.rosters[b],rows=[];
+  for(let i=0;i<Math.max(ra.length,rb.length);i++)rows.push(pRow(ra,rb,i,sc,n));
+  let top=null;[...ra,...rb].forEach(c=>{if(sc[c]&&sc[c].views&&(!top||sc[c].total>sc[top].total))top=c});
+  const fill=(pc,other)=>`<div class="trk${other?' r':''}"><i style="width:${pc}%;background:${pc>=50?'var(--win)':'var(--loss)'}"></i></div>`;
+  return pills+wkSelect()+`
+  <div class="sc">
+    <div class="sc-side">${badge(A,1).replace('badge lg','badge xl')}<div><div class="big">${pts(sa)}</div><div class="pj">${pts(pa)} ${arrow(sa,pa)}</div></div></div>
+    <div class="sc-side r">${badge(B,1).replace('badge lg','badge xl')}<div><div class="big">${pts(sb)}</div><div class="pj">${arrow(sb,pb)} ${pts(pb)}</div></div></div>
+  </div>
+  <div class="names"><div><b>${esc(A.name)}</b><small>${tn(A,rec[a])}</small></div><div class="r"><b>${esc(B.name)}</b><small>${tn(B,rec[b])}</small></div></div>
+  <div class="wp"><span>${pA}%</span>${fill(pA,false)}<span class="wpb">Win Prob</span>${fill(pB,true)}<span>${pB}%</span></div>
+  <div class="moments"><b>Matchup Moments</b><span class="mm">${top?'Top: '+esc(cname(top))+' '+pts(sc[top].total):'No views yet'}</span></div>
+  ${rows.join('')}`;
 }
 function standings(){
-  const rec=records(),cut=S.settings.playoffTeams;
-  const rows=S.managers.map(m=>({m,r:rec[m.id]})).sort((a,b)=>(b.r.w+b.r.t/2)-(a.r.w+a.r.t/2)||b.r.pf-a.r.pf);
-  return `<section class="card"><h2>League standings<\/h2><div class="scroll"><table>
-    <thead><tr><th>Team<\/th><th>W-L-T<\/th><th>PF<\/th><th>PA<\/th><th>Avg PF<\/th><\/tr><\/thead>
-    <tbody>${rows.map((x,i)=>{const gp=x.r.w+x.r.l+x.r.t;return `<tr class="${i===cut-1?'cut':''}"><td><div class="tm"><span class="rec" style="width:16px">${i+1}<\/span>${badge(x.m)}<div><b>${esc(x.m.name)}<\/b><div class="rec">${esc(oname(x.m))}<\/div><\/div>${i<cut?' <span class="tag g">Playoffs<\/span>':''}<\/div><\/td>
-    <td><b>${recStr(x.r)}<\/b><\/td><td>${pts(x.r.pf)}<\/td><td>${pts(x.r.pa)}<\/td><td>${gp?pts(x.r.pf/gp):'–'}<\/td><\/tr>`}).join('')}<\/tbody><\/table><\/div>
-    <p class="muted" style="margin:10px 0 0">Top ${cut} teams make the playoffs. Ties broken by points for (PF).<\/p><\/section>
+  const rows=standingRows(),cut=S.settings.playoffTeams,lead=rows[0]?.r;
+  return `<div class="stbl"><div class="sth"><span></span><span></span><span>League Standings</span><span>Record</span><span>Win%</span><span>GB</span></div>
+  ${rows.map((x,i)=>{const gb=lead?((lead.w-x.r.w)+(x.r.l-lead.l))/2:0;
+    return `<div class="str ${x.m.id===me?'me':''} ${i<cut?'po':''}"><span class="rk">${x.rank}</span>${badge(x.m)}<div class="tn"><a>${esc(x.m.name)}</a><small>${esc(oname(x.m))}</small></div><span>${recFull(x.r)}</span><span>${winPct(x.r)}</span><span>${gb?gb:'-'}</span></div>`}).join('')}</div>
+  <p class="muted" style="margin:10px 14px 0">Green rank = in a playoff spot (top ${cut}). GB is games behind first place. Ties in record are split by points for.</p>
   ${matchupHistory()}`;
+}
+function scoreboard(){
+  if(!S.weeks.length)return `<section class="card"><p class="muted">No weeks yet.</p></section>`;
+  const pr=pairings(wk),sc=weekScores(wk),rec=records(),done=played(wk);
+  return wkSelect()+pr.map(([a,b],i)=>{
+    if(!a||!b){const t=mgr(a||b);return `<div class="sbg"><div class="sbt">${badge(t)}<div><b>${esc(t.name)}</b><small>Bye week</small></div><span></span></div></div>`}
+    const A=mgr(a),B=mgr(b),sa=teamScore(a,wk,sc),sb=teamScore(b,wk,sc);
+    const line=(m,s,win,id)=>`<div class="sbt ${win?'win':''}">${badge(m)}<div><b>${esc(m.name)}</b><small>${esc(oname(m))} • ${recFull(rec[id])}</small></div><span class="sbs">${done?pts(s):'-'}</span></div>`;
+    return `<button class="sbg" data-open="${i}" aria-label="Open ${esc(A.name)} vs ${esc(B.name)}">${line(A,sa,done&&sa>sb,a)}${line(B,sb,done&&sb>sa,b)}</button>`}).join('');
+}
+function playoffs(){
+  const rows=standingRows(),cut=Math.min(S.settings.playoffTeams,rows.length);
+  const seeds=rows.slice(0,cut),pairs=[];
+  for(let i=0;i<Math.floor(cut/2);i++)pairs.push([seeds[i],seeds[cut-1-i]]);
+  return `<div class="stbl"><div class="sth" style="grid-template-columns:48px 44px 1fr 74px"><span>Seed</span><span></span><span>Playoff picture</span><span>Record</span></div>
+  ${seeds.map((x,i)=>`<div class="seed"><span class="rk">${i+1}</span>${badge(x.m)}<div class="tn"><b>${esc(x.m.name)}</b><div class="muted">${esc(oname(x.m))}</div></div><span>${recFull(x.r)}</span></div>`).join('')||'<div class="seed"><span></span><span></span><span class="muted">No teams yet.</span><span></span></div>'}</div>
+  ${pairs.length?`<div class="bracket">${pairs.map(([a,b],i)=>`<div class="bk"><span class="muted">Round 1, game ${i+1}</span><br><b>#${rows.indexOf(a)+1} ${esc(a.m.name)}</b> vs <b>#${rows.indexOf(b)+1} ${esc(b.m.name)}</b></div>`).join('')}</div>`:''}
+  <p class="muted" style="margin:0 14px">Seeds follow the current standings. The app does not schedule playoff weeks; play them as extra weeks when the regular season ends.</p>`;
 }
 function matchupHistory(){
   const hs=weekResults();
@@ -304,11 +443,10 @@ function matchupHistory(){
         return `<tr><td><div class="tm">${badge(A)}<span style="${aw?'font-weight:700':''}">${esc(A.name)}<\/span><\/div><\/td><td style="${aw?'font-weight:700;color:var(--win)':''}">${pts(g.sa)}<\/td><td style="${bw?'font-weight:700;color:var(--win)':''}">${pts(g.sb)}<\/td><td class="l"><div class="tm">${badge(B)}<span style="${bw?'font-weight:700':''}">${esc(B.name)}<\/span><\/div><\/td><\/tr>`}).join('')}
       <\/tbody><\/table><\/div><\/div>`).join('')}<\/div><\/section>`;
 }
-function team(){
+function roster(){
   const m=mgr(me),r=S.rosters[me]||[],n=nStart(),last=S.weeks.map((_,i)=>i).filter(played).pop();
   const sc=last!==undefined?weekScores(last):null,mine=canManage(me);
-  return `<section class="card"><div class="row" style="justify-content:space-between"><div class="tm">${badge(m,1)}<div><h2 style="margin:0">${esc(m.name)}<\/h2><span class="rec">Manager: ${esc(oname(m))}<\/span><\/div><\/div>
-    <select id="mesel" aria-label="Team">${S.managers.map(x=>`<option value="${x.id}" ${x.id===me?'selected':''}>${esc(x.name)}<\/option>`).join('')}<\/select><\/div>
+  return `<section class="card"><div class="row" style="justify-content:space-between"><div class="tm">${badge(m,1)}<div><h2 style="margin:0">${esc(m.name)}<\/h2><span class="rec">Manager: ${esc(oname(m))}<\/span><\/div><\/div> <\/div>
     <p class="muted">${mine?`Swap two players to change your lineup. The top ${n} are starters and score; bench players do not.`:'You are viewing this team. Only its manager or the commissioner can change the lineup.'}<\/p>
     <div class="scroll"><table><thead><tr><th>Slot<\/th><th class="l">Creator<\/th><th>Avg<\/th><th>Wk ${last!==undefined?last+1:'–'}<\/th><th><\/th><\/tr><\/thead>
     <tbody>${r.map((c,i)=>{const st=creatorStats(c);return `<tr style="${i===n-1?'border-bottom:2px solid var(--line)':''}"><td class="l"><span class="pos${i<n?' st':''}">${i<n?'S'+(i+1):'BN'}<\/span><\/td>
@@ -340,7 +478,7 @@ function players(){
   const mine=canManage(me),full=(S.rosters[me]||[]).length>=S.settings.rosterSize,drafting=S.picks.length<totalPicks();
   const list=S.creators.map(c=>({c,st:creatorStats(c.id),o:ownerOf(c.id)})).sort((a,b)=>b.st.avg-a.st.avg);
   return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Players<\/h2>
-    <label class="f" style="grid-auto-flow:column;align-items:center;gap:8px">Adding for <select id="mesel">${S.managers.map(x=>`<option value="${x.id}" ${x.id===me?'selected':''}>${esc(x.name)}<\/option>`).join('')}<\/select><\/label><\/div>
+    <label class="f" style="grid-auto-flow:column;align-items:center;gap:8px">Adding for <select id="mesel2">${S.managers.map(x=>`<option value="${x.id}" ${x.id===me?'selected':''}>${esc(x.name)}<\/option>`).join('')}<\/select><\/label><\/div>
     <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#<\/th><th class="l">Creator<\/th><th class="l">Owner<\/th><th>Avg<\/th><th>Last<\/th><th>Trend<\/th><th><\/th><\/tr><\/thead>
     <tbody>${list.map(({c,st,o},i)=>`<tr><td class="l rec">${i+1}<\/td><td class="l"><b>${esc(c.name)}<\/b><\/td>
       <td class="l">${o?`<span class="tm">${badge(o)}${esc(o.name)}<\/span>`:'<span class="tag fa">Free agent<\/span>'}<\/td>
@@ -401,21 +539,29 @@ Team Four<\/textarea><\/label>
     <div><h2 style="font-size:18px">Sample league<\/h2><p class="muted">4 teams, 28 fictional creators, a finished draft and 4 weeks of made-up views. Good for a trial run.<\/p>
       <button class="b" data-act="setup-sample">Start sample league<\/button><\/div><\/div><p class="muted" id="sumsg"><\/p><\/section>`;
 }
-const VIEWS={matchup,standings,team,draft,players,weeks,settings};
+function league(){
+  return `<div class="seg" role="tablist">${SUBS.map(([k,l])=>`<button role="tab" aria-selected="${k===sub}" data-sub="${k}">${l}</button>`).join('')}</div>`+SUBVIEWS[sub]();
+}
+const SUBVIEWS={standings,scoreboard,playoffs,draft,views:weeks,settings};
+const VIEWS={roster,matchup,players,league};
 function render(){
   const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;
   stale=false;
-  $('#tabs').innerHTML=S?TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}<\/button>`).join(''):'';
-  const role=isCommish?'Commissioner':S&&myTeam()?myTeam().name:canWrite?'Spectator':'View only';
+  $('#tabs').innerHTML=S?TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}</button>`).join(''):'';
+  const role=isCommish?'Commissioner':S&&myTeam()?'Manager':canWrite?'Spectator':'View only';
   $('#rolechip').textContent=S?role:'';
   const lw=S?S.weeks.map((_,i)=>i).filter(played).pop():undefined;
   $('#wkchip').textContent=S?(lw!==undefined?`Week ${lw+1}`:'Preseason'):'';
+  const ms=$('#mesel');
+  if(S&&mgr(me)){$('#tname').textContent=mgr(me).name;
+    if(document.activeElement!==ms)ms.innerHTML=S.managers.map(x=>`<option value="${esc(x.id)}" ${x.id===me?'selected':''}>${esc(x.name)}</option>`).join('')}
+  else{$('#tname').textContent='Creator Fantasy League';ms.innerHTML=''}
   let html;
-  if(!db)html=`<section class="card"><h2>Shared league<\/h2><p class="muted">Sign in to claude.ai and open this page there to join the league.<\/p><\/section>`;
-  else if(fatal)html=`<section class="card"><h2>Connection lost<\/h2><p class="muted">The league database stopped responding (${esc(fatal.code||'error')}). Reload the page to reconnect.<\/p><\/section>`;
-  else if(!ready())html=`<section class="card"><h2>Loading league…<\/h2><p class="muted">${stalled?'This is taking a while. The league may be unreachable from this network; the page keeps trying.':'Fetching the latest scores.'}<\/p><\/section>`;
+  if(!db)html=`<section class="card"><h2>Shared league</h2><p class="muted">Sign in to claude.ai and open this page there to join the league.</p></section>`;
+  else if(fatal)html=`<section class="card"><h2>Connection lost</h2><p class="muted">The league database stopped responding (${esc(fatal.code||'error')}). Reload the page to reconnect.</p></section>`;
+  else if(!ready())html=`<section class="card"><h2>Loading league…</h2><p class="muted">${stalled?'This is taking a while. The league may be unreachable from this network; the page keeps trying.':'Fetching the latest scores.'}</p></section>`;
   else if(!S)html=setup();
-  else html=(!canWrite?'<div class="card muted">You can view this league but not edit it. Ask the commissioner to share it with you as a Contributor.<\/div>':'')+VIEWS[tab]();
+  else html=(!canWrite?'<div class="card muted">You can view this league but not edit it. Ask the commissioner to share it with you as a Contributor.</div>':'')+VIEWS[tab]();
   $('#view').innerHTML=html;
   tickClock();
   if(id){const e=document.getElementById(id);if(e&&e.tagName!=='SELECT'){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
@@ -442,9 +588,23 @@ async function doAdd(cid){
 }
 const setRoster=(mid,r)=>guard(db.doc('teams/'+mid).update({roster:r}));
 
+function go(t,s){
+  tab=t;if(s)sub=s;swap=null;
+  try{history.replaceState(null,'','#'+(tab==='league'?sub:tab))}catch(_){}
+  render();window.scrollTo?.(0,0);
+}
+function fromHash(){
+  const h=location.hash.slice(1);
+  if(VIEWS[h]){tab=h;return true}
+  if(SUBVIEWS[h]){tab='league';sub=h;return true}
+  return false;
+}
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
-  if(t.dataset.tab){tab=t.dataset.tab;swap=null;history.replaceState(null,'','#'+tab);render();return}
+  const t=e.target.closest('[data-tab],[data-act],[data-sub],[data-mu],[data-open]');if(!t)return;
+  if(t.dataset.tab){go(t.dataset.tab);return}
+  if(t.dataset.sub){go('league',t.dataset.sub);return}
+  if(t.dataset.mu!==undefined){muSel=+t.dataset.mu;render();return}
+  if(t.dataset.open!==undefined){muSel=+t.dataset.open;go('matchup');return}
   const act=t.dataset.act,id=t.dataset.id;
   if(act==='setup-sample'){t.disabled=true;await startLeague(sampleLeague());return}
   if(act==='setup-blank'){
@@ -501,8 +661,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target;if(!S)return;
-  if(t.id==='wsel'){wk=+t.value;render();return}
-  if(t.id==='mesel'){me=t.value;swap=null;render();return}
+  if(t.id==='wsel'){wk=+t.value;wkTouched=true;render();return}
+  if(t.id==='mesel'||t.id==='mesel2'){me=t.value;swap=null;muSel=null;render();return}
   if(t.dataset.view!==undefined&&canViews()){
     const v=Math.max(0,parseInt(t.value,10)||0);
     await guard(db.doc('weeks/'+S.weeks[wk].id).update({views:{[t.dataset.view]:v}}));return}
@@ -513,7 +673,7 @@ document.addEventListener('change',async e=>{
     const v=t.value.trim();if(v)await guard(db.doc('teams/'+t.dataset.mname).update({name:v}));return}
 });
 document.addEventListener('focusout',()=>{if(stale)setTimeout(()=>{if(stale&&!typing())render()},250)});
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(S&&VIEWS[h]){tab=h;render()}});
+window.addEventListener('hashchange',()=>{if(S&&fromHash())render()});
 
 /* ---------- pick timer ---------- */
 function tickClock(){
@@ -532,9 +692,9 @@ setInterval(tickClock,1000);
 
 /* ---------- boot ---------- */
 async function boot(d){
-  if(d.tab)tab=d.tab;if(d.wk!==undefined)wk=d.wk;if(d.me)me=d.me;
-  const h=location.hash.slice(1);if(VIEWS[h])tab=h;
-  window.claude?.hot?.snapshot?.(()=>({tab,wk,me}));
+  if(d.tab){tab=d.tab;landed=true}if(d.sub)sub=d.sub;if(d.wk!==undefined)wk=d.wk;if(d.me)me=d.me;
+  if(fromHash())landed=true;
+  window.claude?.hot?.snapshot?.(()=>({tab,sub,wk,me}));
   render();
   try{
     db=await window.claude?.use?.('db');
