@@ -286,10 +286,11 @@ function team(){
       <td>${mine?`<span class="row" style="justify-content:flex-end"><button class="b s ${swap===c?'sel':''}" data-act="swap" data-id="${esc(c)}">${swap&&swap!==c?'Swap here':swap===c?'Cancel':'Swap'}<\/button><button class="b s" data-act="drop" data-id="${esc(c)}">Drop<\/button><\/span>`:''}<\/td><\/tr>`}).join('')||'<tr><td class="l muted">Empty roster.<\/td><td><\/td><td><\/td><td><\/td><td><\/td><\/tr>'}<\/tbody><\/table><\/div>
     <p class="muted" style="margin:10px 0 0">Roster ${r.length}/${S.settings.rosterSize}. Scores use current rosters for every week.<\/p><\/section>`;
 }
+function bestAvailable(){return S.creators.filter(c=>!ownerOf(c.id)).map(c=>({c,st:creatorStats(c.id)})).sort((a,b)=>b.st.total-a.st.total||a.c.id.localeCompare(b.c.id))}
 function draft(){
   const n=S.picks.length,T=totalPicks(),done=n>=T,M=S.managers.length,R=S.settings.rosterSize;
   const cur=done?null:teamAt(S,n),myTurn=cur&&canManage(cur.id);
-  const pool=S.creators.filter(c=>!ownerOf(c.id)).map(c=>({c,st:creatorStats(c.id)})).sort((a,b)=>b.st.total-a.st.total);
+  const pool=bestAvailable();
   let cells='';
   for(let r=0;r<R;r++)for(let i=0;i<M;i++){
     const idx=r*M+(r%2?M-1-i:i),pk=S.picks[idx],m=S.managers[i],lab=`${r+1}.${String(r%2?M-i:i+1).padStart(2,'0')}`;
@@ -297,13 +298,13 @@ function draft(){
   }
   return `<section class="card"><div class="clock">${done?'<b>Draft complete<\/b><span class="muted">Add free agents from the Players tab.<\/span>'
     :`${badge(cur)}<b>Pick ${n+1} of ${T}<\/b><span>${myTurn&&cur.owner===myId?'<b style="color:var(--hot)">You are on the clock<\/b>':esc(cur.name)+' ('+esc(oname(cur))+') is on the clock'}<\/span>`}
-    ${isCommish?`<span class="row" style="margin-left:auto"><button class="b" data-act="undo" ${n?'':'disabled'}>Undo pick<\/button><button class="b" data-act="restart" ${n?'':'disabled'}>Restart draft<\/button><\/span>`:''}<\/div><\/section>
+    ${isCommish?`<span class="row" style="margin-left:auto">${done?'':`<button class="b p" data-act="autopick">Pick for ${esc(cur.name)}<\/button>`}<button class="b" data-act="undo" ${n?'':'disabled'}>Undo pick<\/button><button class="b" data-act="restart" ${n?'':'disabled'}>Restart draft<\/button><\/span>`:''}<\/div><\/section>
   <section class="card"><h2>Draft board<\/h2><div class="scroll"><div class="board" style="grid-template-columns:repeat(${M},1fr)">
     ${S.managers.map(m=>`<div class="colh" style="color:${col(m.color)}">${esc(m.name)}<\/div>`).join('')}${cells}<\/div><\/div>
     <p class="muted" style="margin:10px 0 0">Snake draft: the order reverses every round. Pick numbers read round.pick. Picks appear live for everyone.<\/p><\/section>
   ${done?'':`<section class="card"><h2>Best available<\/h2><div class="scroll"><table><thead><tr><th>Creator<\/th><th>Avg pts<\/th><th>Last wk<\/th><th><\/th><\/tr><\/thead>
     <tbody>${pool.map(({c,st})=>`<tr><td class="l"><b>${esc(c.name)}<\/b><\/td><td>${pts(st.avg)}<\/td><td>${pts(st.last)}<\/td><td><button class="b p s" data-act="draftpick" data-id="${esc(c.id)}" ${myTurn?'':'disabled'}>Draft<\/button><\/td><\/tr>`).join('')||'<tr><td class="l muted">The pool is empty. Add creators on the Players tab.<\/td><td><\/td><td><\/td><td><\/td><\/tr>'}<\/tbody><\/table><\/div>
-    ${myTurn?'':'<p class="muted" style="margin:10px 0 0">Draft buttons turn on when your team is on the clock.<\/p>'}<\/section>`}`;
+    ${myTurn?'':'<p class="muted" style="margin:10px 0 0">Draft buttons turn on when your team is on the clock. The commissioner can also pick for anyone.<\/p>'}<\/section>`}`;
 }
 function players(){
   const mine=canManage(me),full=(S.rosters[me]||[]).length>=S.settings.rosterSize,drafting=S.picks.length<totalPicks();
@@ -420,6 +421,7 @@ document.addEventListener('click',async e=>{
     t.disabled=true;await startLeague(blankLeague(names,Math.max(2,+$('#su-roster').value||6),Math.max(1,+$('#su-start').value||4)));return}
   if(!S)return;
   if(act==='draftpick'){await doPick(id);return}
+  if(act==='autopick'&&isCommish){const b=bestAvailable()[0];if(b)await doPick(b.c.id);else toast('No creators left to pick.');return}
   if(act==='undo'&&isCommish){const p=S.picks[S.picks.length-1];if(p){await guard(db.doc('picks/'+pid(p.k)).delete());await setRoster(p.m,S.rosters[p.m].filter(c=>c!==p.c))}return}
   if(act==='restart'&&isCommish){await batch([...S.picks.map(p=>()=>db.doc('picks/'+pid(p.k)).delete()),...S.managers.map(m=>()=>db.doc('teams/'+m.id).update({roster:[]}))]);return}
   if(act==='swap'&&canManage(me)){
