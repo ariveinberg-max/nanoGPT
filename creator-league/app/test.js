@@ -50,11 +50,20 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
     const lid = new URL(A.url()).searchParams.get('l');
     const r2 = await O.evaluate(async (id) => (await fetch('/api/l/' + id + '/col?path=teams')).status, lid);
     ok(r2 === 404, 'non-member cannot read league (404)');
+    // draft order is enforced by the server
+    const rawPick = (page, k, m) => page.evaluate(async ([k, m]) => { const id = new URLSearchParams(location.search).get('l'); const r = await fetch('/api/l/' + id + '/doc?path=picks/p' + String(k).padStart(3, '0'), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: { k, m, c: 'c0' + (k + 1) } }) }); return r.status; }, [k, m]);
+    const idsByIdx = await A.evaluate(async () => { const id = new URLSearchParams(location.search).get('l'); const r = await (await fetch('/api/l/' + id + '/col?path=teams')).json(); return r.docs.sort((a, b) => a.data.idx - b.data.idx).map(d => d.id); });
+    ok((await rawPick(F, 0, idsByIdx[0])) === 403, 'friend cannot pick while it is the commissioner\'s turn (403)');
+    ok((await rawPick(F, 1, idsByIdx[1])) === 403, 'friend cannot skip ahead (403)');
     // draft works across two users
     await A.evaluate(() => { location.hash = '#draft'; }); await A.waitForSelector('[data-act=draftpick]');
     await A.click('[data-act=draftpick] >> nth=0'); await A.waitForTimeout(700);
     await F.evaluate(() => { location.hash = '#draft'; }); await F.waitForTimeout(500);
     ok((await F.locator('.cell.f').count()) >= 1, 'draft pick synced to friend');
+    await F.waitForTimeout(1800); await F.waitForSelector('[data-act=draftpick]:not([disabled])'); await F.click('[data-act=draftpick]:not([disabled]) >> nth=0'); await F.waitForTimeout(800);
+    ok((await F.locator('.cell.f').count()) >= 2, 'friend can pick on his own turn');
+    ok((await rawPick(F, 2, idsByIdx[2])) === 403, 'friend cannot pick for an unclaimed team on the clock (403)');
+    ok((await F.locator('[data-act=draftpick]:not([disabled])').count()) === 0, 'friend\'s Draft buttons are off when it is not his turn');
     ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   } catch (e) { console.error('TEST ERROR', e.message); process.exitCode = 1; }
   await b.close(); srv.kill();

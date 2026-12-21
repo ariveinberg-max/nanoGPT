@@ -571,7 +571,7 @@ function players(){
       <td class="${st.trend>0?'up':st.trend<0?'dn':''}">${st.trend===null?'–':(st.trend>0?'▲ ':'▼ ')+pts(Math.abs(st.trend))}<\/td>
       <td>${o?'':onWaivers(c.id)?(S.claims.some(x=>x.c===c.id&&x.m===me)?`<button class="b s" data-act="unclaim" data-id="${esc(c.id)}">Cancel claim<\/button>`:`<button class="b p s" data-act="add" data-id="${esc(c.id)}" ${drafting||!mine?'disabled':''}>Claim<\/button>`):`<button class="b p s" data-act="add" data-id="${esc(c.id)}" ${full||drafting||!mine?'disabled':''}>Add<\/button>`}<\/td><\/tr>`).join('')||'<tr><td class="l muted">No creators yet. Add some below.<\/td><\/tr>'}<\/tbody><\/table><\/div>
     <p class="muted" style="margin:10px 0 0">${drafting?'Free-agent adds open after the draft.':!mine?'Pick your own team above to add players.':full?'Your roster is full. Drop someone on My team first.':S.settings.waiverDays>0?`Free agents add instantly. Dropped players sit on waivers for ${S.settings.waiverDays} day${S.settings.waiverDays===1?'':'s'}; claims go to the team with the worst record first.`:'Add is instant. Drop players on My team.'}<\/p><\/section>
-  ${canWrite?`<section class="card"><h2>Add creators<\/h2><p class="muted">One stage name per line. They join the pool as free agents for everyone.<\/p>
+  ${isCommish?`<section class="card"><h2>Add creators<\/h2><p class="muted">One stage name per line. They join the pool as free agents for everyone.<\/p>
     <textarea id="bulk" placeholder="Stage Name One&#10;Stage Name Two"><\/textarea>
     <div class="row" style="margin-top:8px"><button class="b p" data-act="bulkadd">Add to pool<\/button><span class="muted" id="bulkmsg"><\/span><\/div><\/section>`:''}`;
 }

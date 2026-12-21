@@ -86,9 +86,63 @@ const listCol = (lid, col) => {
     .filter((r) => r.path.split('/').length === depth).map((r) => ({ id: r.path.split('/').pop(), data: JSON.parse(r.data) }));
 };
 
-/* ---------- permissions inside a league ---------- */
-const OWNER_ONLY = [/^league\/cfg$/, /^creators(\/|$)/];
-const canWriteDoc = (isOwner, p) => isOwner || !OWNER_ONLY.some((re) => re.test(p));
+/* ---------- permissions inside a league ----------
+   The commissioner (league owner) may write anything. Members may only do what the rules of the game allow them to. */
+const teamsOf = (lid) => listCol(lid, 'teams').map((d) => ({ id: d.id, ...d.data })).sort((a, b) => a.idx - b.idx);
+const ownsTeam = (lid, uid, teamId) => { const t = getDoc(lid, 'teams/' + teamId); return !!(t && t.owner === uid); };
+function authorize(lid, me, isOwner, method, p, body) {
+  if (isOwner) return null;
+  const seg = p.split('/'), col = seg[0], id = seg[1];
+  const settings = (getDoc(lid, 'league/cfg') || {}).settings || {};
+  const deny = (m) => m || 'You cannot do that.';
+  if (p === 'league/cfg' || col === 'creators') return deny('Only the commissioner can change that.');
+  if (p === 'league/clock') return null;
+  if (col === 'log') return method === 'DELETE' ? deny() : null;
+  if (col === 'waivers') return method === 'DELETE' ? deny('Only the commissioner processes waivers.') : null;
+  if (col === 'claims') { const mid = id.split('_').pop(); return ownsTeam(lid, me.id, mid) ? null : deny('That is not your team.'); }
+  if (col === 'picks') {
+    if (method === 'DELETE') return deny('Only the commissioner can undo a pick.');
+    if (method !== 'PUT' || !body || body.data == null) return deny();
+    const teams = teamsOf(lid), M = teams.length, T = M * (settings.rosterSize || 6);
+    const k = listCol(lid, 'picks').length;
+    if (!M || k >= T) return deny('The draft is over.');
+    const r = Math.floor(k / M), i = k % M, snake = settings.draftType !== 'linear';
+    const onClock = teams[r % 2 && snake ? M - 1 - i : i];
+    if (body.data.k !== k || body.data.m !== onClock.id) return deny('That is not the pick on the clock.');
+    return onClock.owner === me.id ? null : deny('It is not your pick.');
+  }
+  if (col === 'teams') {
+    const t = getDoc(lid, p);
+    if (method !== 'PATCH' || !t) return deny('Only the commissioner can do that.');
+    const keys = Object.keys(body.data || {});
+    if (t.owner === me.id) return keys.includes('owner') && body.data.owner && body.data.owner !== me.id ? deny() : null;
+    if (!t.owner && keys.length === 1 && keys[0] === 'owner' && body.data.owner === me.id) {
+      return teamsOf(lid).some((x) => x.owner === me.id) ? deny('You already have a team.') : null;
+    }
+    // roster change as part of a trade the requester is accepting
+    if (keys.length === 1 && keys[0] === 'roster') {
+      const ok = listCol(lid, 'trades').some((x) => x.data.status === 'pending' && ownsTeam(lid, me.id, x.data.to) && (x.data.from === id || x.data.to === id));
+      if (ok) return null;
+    }
+    return deny('That is not your team.');
+  }
+  if (col === 'trades') {
+    if (method === 'PUT') return body && body.data && ownsTeam(lid, me.id, body.data.from) ? null : deny('That is not your team.');
+    if (method === 'PATCH') {
+      const t = getDoc(lid, p);
+      if (t && (ownsTeam(lid, me.id, t.from) || ownsTeam(lid, me.id, t.to))) return null;
+      const ks = Object.keys(body.data || {});
+      return t && body.data.status === 'void' && ks.every((k) => k === 'status' || k === 'done') ? null : deny();
+    }
+    return deny();
+  }
+  if (col === 'weeks') {
+    if (!settings.openViews) return deny('Only the commissioner enters weekly views.');
+    const ks = Object.keys((body && body.data) || {});
+    return method === 'PATCH' && ks.every((k) => k === 'views' || k === 'totals') ? null : deny('Only the commissioner can do that.');
+  }
+  return deny();
+}
 
 /* ---------- routes ---------- */
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -205,9 +259,10 @@ async function api(req, res, url) {
     if (what === 'doc') {
       const dp = url.searchParams.get('path'); if (!validPath(dp) || !isDocPath(dp)) return send(res, 400, { error: 'Bad path' });
       if (m === 'GET') { const d = getDoc(lid, dp); return send(res, 200, { exists: d !== undefined, data: d }); }
-      if (!canWriteDoc(isOwner, dp)) return send(res, 403, { error: 'Only the commissioner can change that.' });
-      if (m === 'PUT') { const b = await readJson(req); if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return send(res, 400, { error: 'Bad data' }); putDoc(lid, dp, b.data); broadcast(lid, { path: dp }); return send(res, 200, { ok: true }); }
-      if (m === 'PATCH') { const b = await readJson(req); const cur = getDoc(lid, dp); if (cur === undefined) return send(res, 404, { error: 'No such doc' }); if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return send(res, 400, { error: 'Bad data' }); putDoc(lid, dp, merge(cur, b.data)); broadcast(lid, { path: dp }); return send(res, 200, { ok: true }); }
+      let b0 = null; if (m === 'PUT' || m === 'PATCH') b0 = await readJson(req);
+      const bad = authorize(lid, me, isOwner, m, dp, b0); if (bad) return send(res, 403, { error: bad });
+      if (m === 'PUT') { const b = b0; if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return send(res, 400, { error: 'Bad data' }); putDoc(lid, dp, b.data); broadcast(lid, { path: dp }); return send(res, 200, { ok: true }); }
+      if (m === 'PATCH') { const b = b0; const cur = getDoc(lid, dp); if (cur === undefined) return send(res, 404, { error: 'No such doc' }); if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return send(res, 400, { error: 'Bad data' }); putDoc(lid, dp, merge(cur, b.data)); broadcast(lid, { path: dp }); return send(res, 200, { ok: true }); }
       if (m === 'DELETE') { q('DELETE FROM docs WHERE league_id=? AND path=?').run(lid, dp); broadcast(lid, { path: dp }); return send(res, 200, { ok: true }); }
     }
     if (what === 'lock' && m === 'POST') {
