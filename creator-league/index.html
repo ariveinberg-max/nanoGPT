@@ -101,6 +101,9 @@ textarea{width:100%;min-height:100px;font:13px/1.4 ui-monospace,Menlo,monospace}
 .timer{font:800 32px var(--display);font-variant-numeric:tabular-nums;border:2px solid var(--line);border-radius:8px;padding:0 12px;min-width:92px;text-align:center}
 .timer.hot{color:var(--hot);border-color:var(--hot)}
 .timer:empty{display:none}
+.wkh{font:800 16px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.res{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:5px;font:800 13px var(--display);color:#fff;background:var(--muted)}
+.res.W{background:var(--win)}.res.L{background:var(--loss)}
 </style>
 </head>
 <body>
@@ -240,6 +243,12 @@ function records(){
     })});
   return rec;
 }
+function weekResults(){
+  const wks=[];
+  S.weeks.forEach((_,wi)=>{if(!played(wi))return;const sc=weekScores(wi);
+    wks.push({wi,games:pairings(wi).map(([a,b])=>({a,b,sa:a?teamScore(a,wi,sc):0,sb:b?teamScore(b,wi,sc):0}))})});
+  return wks;
+}
 const recStr=r=>`${r.w}-${r.l}${r.t?'-'+r.t:''}`;
 function creatorStats(cid){
   const pl=S.weeks.map((_,i)=>i).filter(played);
@@ -276,7 +285,24 @@ function standings(){
     <thead><tr><th>Team<\/th><th>W-L-T<\/th><th>PF<\/th><th>PA<\/th><th>Avg PF<\/th><\/tr><\/thead>
     <tbody>${rows.map((x,i)=>{const gp=x.r.w+x.r.l+x.r.t;return `<tr class="${i===cut-1?'cut':''}"><td><div class="tm"><span class="rec" style="width:16px">${i+1}<\/span>${badge(x.m)}<div><b>${esc(x.m.name)}<\/b><div class="rec">${esc(oname(x.m))}<\/div><\/div>${i<cut?' <span class="tag g">Playoffs<\/span>':''}<\/div><\/td>
     <td><b>${recStr(x.r)}<\/b><\/td><td>${pts(x.r.pf)}<\/td><td>${pts(x.r.pa)}<\/td><td>${gp?pts(x.r.pf/gp):'–'}<\/td><\/tr>`}).join('')}<\/tbody><\/table><\/div>
-    <p class="muted" style="margin:10px 0 0">Top ${cut} teams make the playoffs. Ties broken by points for (PF).<\/p><\/section>`;
+    <p class="muted" style="margin:10px 0 0">Top ${cut} teams make the playoffs. Ties broken by points for (PF).<\/p><\/section>
+  ${matchupHistory()}`;
+}
+function matchupHistory(){
+  const hs=weekResults();
+  if(!hs.length)return `<section class="card"><h2>Matchup history<\/h2><p class="muted">Results show up here once a week's views are entered.<\/p><\/section>`;
+  const form={};S.managers.forEach(m=>form[m.id]=[]);
+  hs.forEach(w=>w.games.forEach(g=>{if(!g.a||!g.b)return;
+    const r=g.sa>g.sb?'W':g.sa<g.sb?'L':'T';form[g.a].push([w.wi,r,g.b]);form[g.b].push([w.wi,r==='W'?'L':r==='L'?'W':'T',g.a])}));
+  const chip=([wi,r,o])=>`<span class="res ${r}" title="Week ${wi+1} vs ${esc(mgr(o)?.name||'?')}">${r}<\/span>`;
+  return `<section class="card"><h2>Results by team<\/h2><div class="scroll"><table><thead><tr><th>Team<\/th><th class="l">Week by week (oldest first)<\/th><\/tr><\/thead><tbody>
+    ${S.managers.map(m=>`<tr><td><div class="tm">${badge(m)}<b>${esc(m.name)}<\/b><\/div><\/td><td class="l"><span class="row" style="gap:4px">${form[m.id].map(chip).join('')}<\/span><\/td><\/tr>`).join('')}<\/tbody><\/table><\/div><\/section>
+  <section class="card"><h2>Matchup history<\/h2><div style="display:grid;gap:18px">
+    ${[...hs].reverse().map(w=>`<div><h3 class="wkh">Week ${w.wi+1}<\/h3><div class="scroll"><table><tbody>
+      ${w.games.map(g=>{if(!g.a||!g.b){const t=mgr(g.a||g.b);return `<tr><td><div class="tm">${badge(t)}${esc(t.name)}<\/div><\/td><td colspan="3" class="l muted">Bye<\/td><\/tr>`}
+        const A=mgr(g.a),B=mgr(g.b),aw=g.sa>g.sb,bw=g.sb>g.sa;
+        return `<tr><td><div class="tm">${badge(A)}<span style="${aw?'font-weight:700':''}">${esc(A.name)}<\/span><\/div><\/td><td style="${aw?'font-weight:700;color:var(--win)':''}">${pts(g.sa)}<\/td><td style="${bw?'font-weight:700;color:var(--win)':''}">${pts(g.sb)}<\/td><td class="l"><div class="tm">${badge(B)}<span style="${bw?'font-weight:700':''}">${esc(B.name)}<\/span><\/div><\/td><\/tr>`}).join('')}
+      <\/tbody><\/table><\/div><\/div>`).join('')}<\/div><\/section>`;
 }
 function team(){
   const m=mgr(me),r=S.rosters[me]||[],n=nStart(),last=S.weeks.map((_,i)=>i).filter(played).pop();
