@@ -241,7 +241,7 @@ button.b.p{text-transform:uppercase;letter-spacing:.06em;font-weight:800}
 <script>
 const COLORS=['#1d4ed8','#c2410c','#7e22ce','#0f766e','#be123c','#4d7c0f','#a16207','#0369a1'];
 const TABS=[['roster','Roster'],['matchup','Matchup'],['players','Players'],['league','League']];
-const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90,lifetime:0,tradesOpen:1,leagueName:'',draftType:'snake',draftOrder:'random',draftAt:0,regularWeeks:10,tieBreak:'pf',tradeDeadline:0,waiverDays:2};
+const DEF={viewsPerPoint:10000,topBonus:15,growthBonus:8,growthPct:25,rosterSize:6,starters:4,playoffTeams:2,openViews:0,pickSeconds:90,lifetime:0,tradesOpen:1,leagueName:'',draftType:'snake',draftOrder:'random',draftAt:0,regularWeeks:10,tieBreak:'pf',tradeDeadline:0,waiverDays:2,poolSeed:0};
 let S=null, tab='matchup', wk=0, me=null, swap=null, armReset=false, stale=false, stalled=false, fatal=null;
 let wantWk=null, wkTouched=false, autoFiredK=-1, db=null, user=null, myId=null, isCommish=false, canWrite=false, names={};
 const D={clock:null,cfg:null,teams:[],creators:[],weeks:[],picks:[],trades:[],log:[],waivers:[],claims:[]}, loaded={};
@@ -532,7 +532,8 @@ function roster(){
       <td>${mine?`<span class="row" style="justify-content:flex-end"><button class="b s ${swap===c?'sel':''}" data-act="swap" data-id="${esc(c)}">${swap&&swap!==c?'Swap here':swap===c?'Cancel':'Swap'}<\/button><button class="b s" data-act="drop" data-id="${esc(c)}">Drop<\/button><\/span>`:''}<\/td><\/tr>`}).join('')||'<tr><td class="l muted">Empty roster.<\/td><td><\/td><td><\/td><td><\/td><td><\/td><\/tr>'}<\/tbody><\/table><\/div>
     <p class="muted" style="margin:10px 0 0">Roster ${r.length}/${S.settings.rosterSize}. Scores use current rosters for every week.<\/p><\/section>`;
 }
-function bestAvailable(){return S.creators.filter(c=>!ownerOf(c.id)).map(c=>({c,st:creatorStats(c.id)})).sort((a,b)=>b.st.total-a.st.total||a.c.id.localeCompare(b.c.id))}
+const shufKey=id=>{let x=(S.settings.poolSeed|0)||0;if(!x)return 0;for(let i=0;i<id.length;i++)x=Math.imul(x^id.charCodeAt(i),2654435761)>>>0;return x};
+function bestAvailable(){return S.creators.filter(c=>!ownerOf(c.id)).map(c=>({c,st:creatorStats(c.id)})).sort((a,b)=>b.st.total-a.st.total||shufKey(a.c.id)-shufKey(b.c.id)||a.c.id.localeCompare(b.c.id))}
 function draft(){
   const n=S.picks.length,T=totalPicks(),done=n>=T,M=S.managers.length,R=S.settings.rosterSize;
   const cur=done?null:teamAt(S,n),myTurn=cur&&canManage(cur.id);
@@ -544,7 +545,7 @@ function draft(){
   }
   const mt=S.managers.find(x=>canManage(x.id)&&x.id===me),q=mt?(mt.queue||[]).filter(c=>pool.some(p=>p.c.id===c)):[];
   const orderCard=`<section class="card"><h2>Draft order<\/h2><div class="row" style="flex-wrap:wrap;gap:8px">${S.managers.map((m,i)=>`<span class="tag" style="font-size:13px;padding:4px 8px">${i+1}. ${esc(m.name)}${m.auto?' · auto':''}<\/span>`).join('')}<\/div>
-    ${isCommish&&!n?`<p style="margin:12px 0 0"><button class="b p" data-act="shuffle">Randomize order<\/button> <span class="muted">Locks once the first pick is made.<\/span><\/p>`:''}<\/section>`;
+    ${isCommish&&!n?`<p style="margin:12px 0 0"><button class="b p" data-act="shuffle">Randomize order<\/button> <button class="b" data-act="shufflepool">Shuffle creators<\/button> <span class="muted">Locks once the first pick is made.<\/span><\/p>`:''}<\/section>`;
   const queueCard=mt&&!done?`<section class="card"><h2>${esc(mt.name)}: draft queue<\/h2>
     <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" data-auto="${esc(mt.id)}" ${mt.auto?'checked':''}> <b>Auto-draft<\/b> <span class="muted">Picks for you from your queue, then best available, when you are on the clock.<\/span><\/label>
     ${q.length?`<ol style="margin:0;padding-left:22px">${q.map((c,i)=>`<li style="padding:4px 0"><b>${esc(cname(c))}<\/b> <button class="b s" data-act="qup" data-id="${esc(c)}" ${i?'':'disabled'} aria-label="Move up">&uarr;<\/button> <button class="b s" data-act="qdown" data-id="${esc(c)}" ${i<q.length-1?'':'disabled'} aria-label="Move down">&darr;<\/button> <button class="b s" data-act="qrm" data-id="${esc(c)}">Remove<\/button><\/li>`).join('')}<\/ol>`:'<p class="muted" style="margin:0">Your queue is empty. Tap Queue next to a creator below.<\/p>'}<\/section>`:'';
@@ -561,7 +562,7 @@ function draft(){
 }
 function players(){
   const mine=canManage(me),full=(S.rosters[me]||[]).length>=S.settings.rosterSize,drafting=S.picks.length<totalPicks();
-  const list=S.creators.map(c=>({c,st:creatorStats(c.id),o:ownerOf(c.id)})).sort((a,b)=>b.st.avg-a.st.avg);
+  const list=S.creators.map(c=>({c,st:creatorStats(c.id),o:ownerOf(c.id)})).sort((a,b)=>b.st.avg-a.st.avg||shufKey(a.c.id)-shufKey(b.c.id)||a.c.name.localeCompare(b.c.name));
   return `<section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Players<\/h2>
     <label class="f" style="grid-auto-flow:column;align-items:center;gap:8px">Adding for <select id="mesel2">${S.managers.map(x=>`<option value="${x.id}" ${x.id===me?'selected':''}>${esc(x.name)}<\/option>`).join('')}<\/select><\/label><\/div>
     ${mine&&Object.keys(S.waivers).length?`<label class="f" style="margin-top:8px">When claiming off waivers, drop<select id="wdrop"><option value="">No one (I have room)<\/option>${(S.rosters[me]||[]).map(c=>`<option value="${esc(c)}" ${wdrop===c?'selected':''}>${esc(cname(c))}<\/option>`).join('')}<\/select><\/label>${isCommish?'<button class="b s" data-act="procwaiver" style="margin-top:6px">Process waivers now<\/button>':''}`:''}
@@ -843,6 +844,7 @@ document.addEventListener('click',async e=>{
   if(act==='tradeaccept'){await tradeAccept(id);return}
   if(act==='tradedecline'){await tradeSet(id,'declined');return}
   if(act==='tradecancel'){await tradeSet(id,'cancelled');return}
+  if(act==='shufflepool'&&isCommish){await guard(db.doc('league/cfg').update({settings:{poolSeed:1+Math.floor(Math.random()*2147483000)}}));toast('Creators shuffled.');return}
   if(act==='lmopen'){lm=id;render();return}
   if(act==='lmback'){lm=null;render();return}
   if(act==='copylink'){const u=location.origin+'/?join='+encodeURIComponent(window.__LEAGUE?.code||'');try{await navigator.clipboard.writeText(u);$('#linkmsg').textContent='Copied.'}catch(_){$('#linkmsg').textContent=u}return}
