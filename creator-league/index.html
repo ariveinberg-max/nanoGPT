@@ -212,6 +212,8 @@ main>section.card,main>.card{margin:14px 14px 0}
 .bav-r{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.bav-r:first-child{border-top:0}
 .bav-n{flex:1;min-width:0}.bav-n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bav-n small{color:var(--muted)}
 .bav-r .b{flex:none}
+.cav{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:2px;background:#2f3338;color:#cfd3da;font:700 11px var(--display);flex:none;vertical-align:middle;margin-right:8px;overflow:hidden}
+.cph{padding:1px 6px;margin-left:6px}
 /* sharper pass */
 :root{--paper:#0f1113;--card:#1a1c20;--row:#22252a;--line:#2f3338;--muted:#a3a9b3}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -263,6 +265,7 @@ const okAv=a=>typeof a==='string'&&a.length<30000&&/^data:image\/jpeg;base64,[A-
 const badge=(m,lg)=>okAv(m.avatar)?`<span class="badge${lg?' lg':''}" role="img" aria-label="${esc(m.name)}" style="background:${col(m.color)} center/cover url(${m.avatar})"><\/span>`:`<span class="badge${lg?' lg':''}" style="background:${col(m.color)}">${esc(ini(m.name))}<\/span>`;
 const mgr=id=>S.managers.find(m=>m.id===id);
 const cname=id=>S.creators.find(c=>c.id===id)?.name??'?';
+const cav=id=>{const c=typeof id==='string'?S.creators.find(x=>x.id===id):id;if(!c)return '';return okAv(c.avatar)?`<span class="cav" role="img" aria-label="${esc(c.name)}" style="background:center/cover url(${c.avatar})"><\/span>`:`<span class="cav">${esc(ini(c.name))}<\/span>`};
 const pid=n=>'p'+String(n).padStart(3,'0');
 const oname=m=>m.owner?(m.owner===myId?'You':names[m.owner]||'Manager'):'Open';
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -449,7 +452,7 @@ function curPair(pr){if(muSel!==null&&muSel<pr.length)return muSel;const i=pr.fi
 function pRow(ra,rb,i,sc,n){
   const side=(r,right)=>{const c=r[i];if(!c||!sc[c])return `<div class="ps ${right?'r':'l'}"></div>`;
     const x=sc[c],d=x.prev?Math.round((x.views/x.prev-1)*100):null;
-    const info=`<div class="pi"><b>${esc(cname(c))}</b><small>${fmt(x.views)} views</small>${d===null?'':`<small class="d ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}% vs last wk</small>`}</div>`;
+    const info=`<div class="pi"><b>${cav(c)}${esc(cname(c))}</b><small>${fmt(x.views)} views</small>${d===null?'':`<small class="d ${d>0?'up':d<0?'dn':''}">${d>0?'+':''}${d}% vs last wk</small>`}</div>`;
     const pt=`<div class="pt"><b>${x.views?pts(x.total):'-'}</b><small>${pts(avgOf(c))}</small></div>`;
     return `<div class="ps ${right?'r':'l'}">${right?pt+info:info+pt}</div>`};
   return `<div class="pr${i>=n?' bn':''}">${side(ra,false)}<div class="slot-c">${i<n?'S'+(i+1):'BN'}</div>${side(rb,true)}</div>`;
@@ -532,7 +535,7 @@ function roster(){
     <p class="muted">${mine?`Swap two players to change your lineup. The top ${n} are starters and score; bench players do not.`:'You are viewing this team. Only its manager or the commissioner can change the lineup.'}<\/p>
     <div class="scroll"><table><thead><tr><th>Slot<\/th><th class="l">Creator<\/th><th>Avg<\/th><th>Wk ${last!==undefined?last+1:'–'}<\/th><th><\/th><\/tr><\/thead>
     <tbody>${r.map((c,i)=>{const st=creatorStats(c);return `<tr style="${i===n-1?'border-bottom:2px solid var(--line)':''}"><td class="l"><span class="pos${i<n?' st':''}">${i<n?'S'+(i+1):'BN'}<\/span><\/td>
-      <td class="l"><b>${esc(cname(c))}<\/b><\/td><td>${pts(st.avg)}<\/td><td>${sc&&sc[c]?pts(sc[c].total):'–'}<\/td>
+      <td class="l">${cav(c)}<b>${esc(cname(c))}<\/b><\/td><td>${pts(st.avg)}<\/td><td>${sc&&sc[c]?pts(sc[c].total):'–'}<\/td>
       <td>${mine?`<span class="row" style="justify-content:flex-end"><button class="b s ${swap===c?'sel':''}" data-act="swap" data-id="${esc(c)}">${swap&&swap!==c?'Swap here':swap===c?'Cancel':'Swap'}<\/button><button class="b s" data-act="drop" data-id="${esc(c)}">Drop<\/button><\/span>`:''}<\/td><\/tr>`}).join('')||'<tr><td class="l muted">Empty roster.<\/td><td><\/td><td><\/td><td><\/td><td><\/td><\/tr>'}<\/tbody><\/table><\/div>
     <p class="muted" style="margin:10px 0 0">Roster ${r.length}/${S.settings.rosterSize}. Scores use current rosters for every week.<\/p><\/section>`;
 }
@@ -560,7 +563,7 @@ function draft(){
   const boardCard=`<section class="card"><h2>Draft board<\/h2><div class="board" style="grid-template-columns:repeat(${M},minmax(0,1fr))">
     ${S.managers.map(m=>`<div class="colh" style="color:${col(m.color)}">${esc(m.name)}<\/div>`).join('')}${cells}<\/div>
     <p class="muted" style="margin:10px 0 0">${isSnake(S)?'Snake draft: the order reverses every round.':'Linear draft: the same order every round.'} Pick numbers read round.pick. Picks appear live for everyone.<\/p><\/section>`;
-  const bestCard=`${done?'':`<section class="card"><h2>Best available<\/h2><div class="bav">${pool.map(({c,st})=>`<div class="bav-r"><div class="bav-n"><b>${esc(c.name)}<\/b><small>Avg ${pts(st.avg)} · Last ${pts(st.last)}<\/small><\/div>${mt&&!(mt.queue||[]).includes(c.id)?`<button class="b s" data-act="qadd" data-id="${esc(c.id)}">Queue<\/button>`:''}<button class="b p s" data-act="draftpick" data-id="${esc(c.id)}" ${myTurn?'':'disabled'}>Draft<\/button><\/div>`).join('')||'<p class="muted">The pool is empty. Add creators on the Players tab.<\/p>'}<\/div>
+  const bestCard=`${done?'':`<section class="card"><h2>Best available<\/h2><div class="bav">${pool.map(({c,st})=>`<div class="bav-r"><div class="bav-n"><b>${cav(c)}${esc(c.name)}<\/b><small>Avg ${pts(st.avg)} · Last ${pts(st.last)}<\/small><\/div>${mt&&!(mt.queue||[]).includes(c.id)?`<button class="b s" data-act="qadd" data-id="${esc(c.id)}">Queue<\/button>`:''}<button class="b p s" data-act="draftpick" data-id="${esc(c.id)}" ${myTurn?'':'disabled'}>Draft<\/button><\/div>`).join('')||'<p class="muted">The pool is empty. Add creators on the Players tab.<\/p>'}<\/div>
     ${myTurn?'':'<p class="muted" style="margin:10px 0 0">Draft buttons turn on when your team is on the clock. The commissioner can also pick for anyone.<\/p>'}<\/section>`}`;
   return when+clockCard+bestCard+queueCard+boardCard+orderCard;
 }
@@ -571,7 +574,7 @@ function players(){
     <label class="f" style="grid-auto-flow:column;align-items:center;gap:8px">Adding for <select id="mesel2">${S.managers.map(x=>`<option value="${x.id}" ${x.id===me?'selected':''}>${esc(x.name)}<\/option>`).join('')}<\/select><\/label><\/div>
     ${mine&&Object.keys(S.waivers).length?`<label class="f" style="margin-top:8px">When claiming off waivers, drop<select id="wdrop"><option value="">No one (I have room)<\/option>${(S.rosters[me]||[]).map(c=>`<option value="${esc(c)}" ${wdrop===c?'selected':''}>${esc(cname(c))}<\/option>`).join('')}<\/select><\/label>${isCommish?'<button class="b s" data-act="procwaiver" style="margin-top:6px">Process waivers now<\/button>':''}`:''}
     <div class="scroll"><table style="margin-top:8px"><thead><tr><th>#<\/th><th class="l">Creator<\/th><th class="l">Owner<\/th><th>Avg<\/th><th>Last<\/th><th>Trend<\/th><th><\/th><\/tr><\/thead>
-    <tbody>${list.map(({c,st,o},i)=>`<tr><td class="l rec">${i+1}<\/td><td class="l"><b>${esc(c.name)}<\/b><\/td>
+    <tbody>${list.map(({c,st,o},i)=>`<tr><td class="l rec">${i+1}<\/td><td class="l">${cav(c)}<b>${esc(c.name)}<\/b>${isCommish?`<label title="Set photo" class="fbtn cph">&#128247;<input type="file" accept="image/*" data-cavatar="${esc(c.id)}" hidden><\/label>`:''}<\/td>
       <td class="l">${o?`<span class="tm">${badge(o)}${esc(o.name)}<\/span>`:onWaivers(c.id)?`<span class="tag">Waivers · ${new Date(S.waivers[c.id]).toLocaleDateString([],{month:'short',day:'numeric'})}<\/span>`:'<span class="tag fa">Free agent<\/span>'}<\/td>
       <td>${pts(st.avg)}<\/td><td>${pts(st.last)}<\/td>
       <td class="${st.trend>0?'up':st.trend<0?'dn':''}">${st.trend===null?'–':(st.trend>0?'▲ ':'▼ ')+pts(Math.abs(st.trend))}<\/td>
@@ -728,6 +731,16 @@ function render(){
 }
 
 /* ---------- actions ---------- */
+async function setCreatorAvatar(cid,file){
+  try{
+    const url=URL.createObjectURL(file),img=new Image();
+    await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});
+    const s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=96;
+    c.getContext('2d').drawImage(img,(img.width-s)/2,0,s,s,0,0,96,96);
+    URL.revokeObjectURL(url);
+    await guard(db.doc('creators/'+cid).update({avatar:c.toDataURL('image/jpeg',0.75)}));
+  }catch(_){toast('Could not read that image. Try a JPEG or PNG.')}
+}
 async function setAvatar(mid,file){
   try{
     const url=URL.createObjectURL(file),img=new Image();
@@ -922,6 +935,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;if(!S)return;
   if(t.id==='wsel'){wk=+t.value;wkTouched=true;render();return}
+  if(t.dataset.cavatar&&isCommish){const f=t.files&&t.files[0];t.value='';if(f)await setCreatorAvatar(t.dataset.cavatar,f);return}
   if(t.dataset.avatar&&canManage(t.dataset.avatar)){const f=t.files&&t.files[0];t.value='';if(f)await setAvatar(t.dataset.avatar,f);return}
   if(t.dataset.auto&&canManage(t.dataset.auto)){await guard(db.doc('teams/'+t.dataset.auto).update({auto:t.checked}));return}
   if(t.dataset.setsel&&isCommish){const v=t.value;await guard(db.doc('league/cfg').update({settings:{[t.dataset.setsel]:isNaN(+v)?v:+v}}));return}
